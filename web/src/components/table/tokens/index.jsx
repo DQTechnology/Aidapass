@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   Notification,
   Button,
@@ -42,8 +42,10 @@ import CCSwitchModal from './modals/CCSwitchModal';
 import { useTokensData } from '../../../hooks/tokens/useTokensData';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import { createCardProPagination } from '../../../helpers/utils';
+import { StatusContext } from '../../../context/Status';
 
 function TokensPage() {
+  const [statusState] = useContext(StatusContext);
   // Define the function first, then pass it into the hook to avoid TDZ errors
   const openFluentNotificationRef = useRef(null);
   const openCCSwitchModalRef = useRef(null);
@@ -66,6 +68,11 @@ function TokensPage() {
   const [prefillKey, setPrefillKey] = useState('');
   const [ccSwitchVisible, setCCSwitchVisible] = useState(false);
   const [ccSwitchKey, setCCSwitchKey] = useState('');
+  const credentialModeEnabled =
+    statusState?.status?.token_username_password_mode_enabled === true;
+  const showCredentialUsernameColumn =
+    credentialModeEnabled ||
+    tokensData.tokens.some((token) => Boolean(token.username));
 
   // Keep latest data for handlers inside notifications
   useEffect(() => {
@@ -408,6 +415,7 @@ function TokensPage() {
               setShowEdit={setShowEdit}
               batchCopyTokens={batchCopyTokens}
               batchDeleteTokens={batchDeleteTokens}
+              credentialModeEnabled={credentialModeEnabled}
               t={t}
             />
 
@@ -434,7 +442,11 @@ function TokensPage() {
         })}
         t={tokensData.t}
       >
-        <TokensTable {...tokensData} />
+        <TokensTable
+          {...tokensData}
+          credentialModeEnabled={credentialModeEnabled}
+          showCredentialUsernameColumn={showCredentialUsernameColumn}
+        />
       </CardPro>
     </>
   );

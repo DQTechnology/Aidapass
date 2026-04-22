@@ -58,6 +58,7 @@ export default function GeneralSettings(props) {
     DemoSiteEnabled: false,
     SelfUseModeEnabled: false,
     'token_setting.max_user_tokens': 1000,
+    'token_setting.username_password_mode_enabled': false,
   });
   const refForm = useRef();
   const [inputsRow, setInputsRow] = useState(inputs);
@@ -401,6 +402,21 @@ export default function GeneralSettings(props) {
                   extraText={t('每个用户最多可创建的令牌数量，默认 1000，设置过大可能会影响性能')}
                   placeholder={'1000'}
                   onChange={handleFieldChange('token_setting.max_user_tokens')}
+                />
+              </Col>
+              <Col xs={24} sm={12} md={8} lg={8} xl={8}>
+                <Form.Switch
+                  field={'token_setting.username_password_mode_enabled'}
+                  label={t('Token 用户名/密码模式')}
+                  extraText={t(
+                    '开启后创建 token 时返回一次性的用户名和密码，列表展示用户名并隐藏直接暴露 key 的操作',
+                  )}
+                  size='default'
+                  checkedText='On'
+                  uncheckedText='Off'
+                  onChange={handleFieldChange(
+                    'token_setting.username_password_mode_enabled',
+                  )}
                 />
               </Col>
             </Row>

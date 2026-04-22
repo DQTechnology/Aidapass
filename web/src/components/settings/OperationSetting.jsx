@@ -49,6 +49,7 @@ const OperationSetting = () => {
     DefaultCollapseSidebar: false,
     DemoSiteEnabled: false,
     SelfUseModeEnabled: false,
+    'token_setting.username_password_mode_enabled': false,
 
     /* 顶栏模块管理 */
     HeaderNavModules: '',

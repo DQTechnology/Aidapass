@@ -31,6 +31,20 @@ func buildMaskedTokenResponses(tokens []*model.Token) []*model.Token {
 	return maskedTokens
 }
 
+func buildTokenCreateResponse(token *model.Token, credential *common.TokenCredential) gin.H {
+	data := gin.H{
+		"token_id": token.Id,
+		"mode":     "token",
+	}
+	if credential != nil {
+		data["mode"] = "credential"
+		data["username"] = credential.Username
+		data["password"] = credential.Password
+		data["credential_type"] = credential.CredentialType
+	}
+	return data
+}
+
 func GetAllTokens(c *gin.Context) {
 	userId := c.GetInt("id")
 	pageInfo := common.GetPageQuery(c)
@@ -207,10 +221,20 @@ func AddToken(c *gin.Context) {
 		common.SysLog("failed to generate token key: " + err.Error())
 		return
 	}
+	var credential *common.TokenCredential
+	if operation_setting.IsUsernamePasswordModeEnabled() {
+		credential, err = common.IssueTokenCredentialV1(key)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
 	cleanToken := model.Token{
 		UserId:             c.GetInt("id"),
 		Name:               token.Name,
 		Key:                key,
+		Username:           "",
+		CredentialType:     "",
 		CreatedTime:        common.GetTimestamp(),
 		AccessedTime:       common.GetTimestamp(),
 		ExpiredTime:        token.ExpiredTime,
@@ -222,15 +246,16 @@ func AddToken(c *gin.Context) {
 		Group:              token.Group,
 		CrossGroupRetry:    token.CrossGroupRetry,
 	}
+	if credential != nil {
+		cleanToken.Username = credential.Username
+		cleanToken.CredentialType = credential.CredentialType
+	}
 	err = cleanToken.Insert()
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-	})
+	common.ApiSuccess(c, buildTokenCreateResponse(&cleanToken, credential))
 }
 
 func DeleteToken(c *gin.Context) {

@@ -14,6 +14,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"gorm.io/driver/mysql"
@@ -32,14 +33,24 @@ type tokenPageResponse struct {
 }
 
 type tokenResponseItem struct {
-	ID     int    `json:"id"`
-	Name   string `json:"name"`
-	Key    string `json:"key"`
-	Status int    `json:"status"`
+	ID             int    `json:"id"`
+	Name           string `json:"name"`
+	Key            string `json:"key"`
+	Status         int    `json:"status"`
+	Username       string `json:"username"`
+	CredentialType string `json:"credential_type"`
 }
 
 type tokenKeyResponse struct {
 	Key string `json:"key"`
+}
+
+type addTokenResponseData struct {
+	TokenID        int    `json:"token_id"`
+	Mode           string `json:"mode"`
+	Username       string `json:"username"`
+	Password       string `json:"password"`
+	CredentialType string `json:"credential_type"`
 }
 
 type sqliteColumnInfo struct {
@@ -537,5 +548,111 @@ func TestGetTokenKeyRequiresOwnershipAndReturnsFullKey(t *testing.T) {
 	}
 	if strings.Contains(unauthorizedRecorder.Body.String(), token.Key) {
 		t.Fatalf("unauthorized key response leaked raw token key: %s", unauthorizedRecorder.Body.String())
+	}
+}
+
+func TestAddTokenCredentialModeReturnsUsernamePassword(t *testing.T) {
+	setupTokenControllerTestDB(t)
+
+	original := operation_setting.GetTokenSetting().UsernamePasswordModeEnabled
+	operation_setting.GetTokenSetting().UsernamePasswordModeEnabled = true
+	t.Cleanup(func() {
+		operation_setting.GetTokenSetting().UsernamePasswordModeEnabled = original
+	})
+
+	body := map[string]any{
+		"name":                 "credential-token",
+		"expired_time":         -1,
+		"remain_quota":         0,
+		"unlimited_quota":      true,
+		"model_limits_enabled": false,
+		"model_limits":         "",
+		"group":                "default",
+		"cross_group_retry":    false,
+	}
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodPost, "/api/token/", body, 1)
+	AddToken(ctx)
+
+	response := decodeAPIResponse(t, recorder)
+	if !response.Success {
+		t.Fatalf("expected success response, got message: %s", response.Message)
+	}
+
+	var data addTokenResponseData
+	if err := common.Unmarshal(response.Data, &data); err != nil {
+		t.Fatalf("failed to decode add token response: %v", err)
+	}
+	if data.Mode != "credential" {
+		t.Fatalf("expected credential mode response, got %q", data.Mode)
+	}
+	if data.TokenID == 0 {
+		t.Fatalf("expected non-zero token id")
+	}
+	if data.Username == "" {
+		t.Fatalf("expected credential username to be returned")
+	}
+	if data.Password == "" {
+		t.Fatalf("expected credential password to be returned")
+	}
+	if data.CredentialType == "" {
+		t.Fatalf("expected credential type to be returned")
+	}
+
+	token, err := model.GetTokenByIds(data.TokenID, 1)
+	if err != nil {
+		t.Fatalf("failed to load inserted token: %v", err)
+	}
+	if token.Key == "" {
+		t.Fatalf("expected internal token key to be stored")
+	}
+	if token.Username != data.Username {
+		t.Fatalf("expected persisted credential username %q, got %q", data.Username, token.Username)
+	}
+	if token.CredentialType != data.CredentialType {
+		t.Fatalf("expected persisted credential type %q, got %q", data.CredentialType, token.CredentialType)
+	}
+}
+
+func TestGetAllTokensIncludesCredentialUsername(t *testing.T) {
+	db := setupTokenControllerTestDB(t)
+	token := &model.Token{
+		UserId:         1,
+		Name:           "credential-list-token",
+		Key:            "listcredentialkey1234",
+		Status:         common.TokenStatusEnabled,
+		CreatedTime:    1,
+		AccessedTime:   1,
+		ExpiredTime:    -1,
+		RemainQuota:    100,
+		UnlimitedQuota: true,
+		Group:          "default",
+		Username:       "nu1_testcredential",
+		CredentialType: "token-wrap-v1",
+	}
+	if err := db.Create(token).Error; err != nil {
+		t.Fatalf("failed to create token: %v", err)
+	}
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/token/?p=1&size=10", nil, 1)
+	GetAllTokens(ctx)
+
+	response := decodeAPIResponse(t, recorder)
+	if !response.Success {
+		t.Fatalf("expected success response, got message: %s", response.Message)
+	}
+
+	var page tokenPageResponse
+	if err := common.Unmarshal(response.Data, &page); err != nil {
+		t.Fatalf("failed to decode token page response: %v", err)
+	}
+	if len(page.Items) != 1 {
+		t.Fatalf("expected exactly one token, got %d", len(page.Items))
+	}
+	if page.Items[0].Username != token.Username {
+		t.Fatalf("expected credential username %q, got %q", token.Username, page.Items[0].Username)
+	}
+	if page.Items[0].CredentialType != token.CredentialType {
+		t.Fatalf("expected credential type %q, got %q", token.CredentialType, page.Items[0].CredentialType)
 	}
 }
