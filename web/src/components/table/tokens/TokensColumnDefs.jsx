@@ -121,11 +121,7 @@ const renderCredentialUsername = (text, t) => {
       </Tag>
     );
   }
-  return (
-    <Typography.Text copyable={{ content: text }}>
-      {text}
-    </Typography.Text>
-  );
+  return <Typography.Text copyable={{ content: text }}>{text}</Typography.Text>;
 };
 
 const renderTokenKey = (
@@ -196,6 +192,61 @@ const renderTokenKey = (
                 }}
               />
             </Dropdown>
+          </div>
+        }
+      />
+    </div>
+  );
+};
+
+const renderTokenPassword = (
+  text,
+  record,
+  showPasswords,
+  resolvedTokenPasswords,
+  loadingTokenPasswords,
+  toggleTokenPasswordVisibility,
+  copyTokenPassword,
+) => {
+  const revealed = !!showPasswords[record.id];
+  const loading = !!loadingTokenPasswords[record.id];
+  const passwordValue =
+    revealed && resolvedTokenPasswords[record.id]
+      ? resolvedTokenPasswords[record.id]
+      : record.password || '';
+
+  return (
+    <div className='w-[220px]'>
+      <Input
+        readOnly
+        value={passwordValue}
+        size='small'
+        suffix={
+          <div className='flex items-center'>
+            <Button
+              theme='borderless'
+              size='small'
+              type='tertiary'
+              icon={revealed ? <IconEyeClosed /> : <IconEyeOpened />}
+              loading={loading}
+              aria-label='toggle token password visibility'
+              onClick={async (e) => {
+                e.stopPropagation();
+                await toggleTokenPasswordVisibility(record);
+              }}
+            />
+            <Button
+              theme='borderless'
+              size='small'
+              type='tertiary'
+              icon={<IconCopy />}
+              loading={loading}
+              aria-label='copy token password'
+              onClick={async (e) => {
+                e.stopPropagation();
+                await copyTokenPassword(record);
+              }}
+            />
           </div>
         }
       />
@@ -384,7 +435,11 @@ const renderOperations = (
       }
     }
   } catch (_) {
-    showError(t('Chat link configuration is invalid. Please contact the administrator.'));
+    showError(
+      t(
+        'Chat link configuration is invalid. Please contact the administrator.',
+      ),
+    );
   }
 
   return (
@@ -399,7 +454,9 @@ const renderOperations = (
             type='tertiary'
             onClick={() => {
               if (chatsArray.length === 0) {
-                showError(t('Please ask the administrator to configure chat links.'));
+                showError(
+                  t('Please ask the administrator to configure chat links.'),
+                );
               } else {
                 const first = chatsArray[0];
                 onOpenLink(first.name, first.value, record);
@@ -479,8 +536,13 @@ export const getTokensColumns = ({
   showKeys,
   resolvedTokenKeys,
   loadingTokenKeys,
+  showPasswords,
+  resolvedTokenPasswords,
+  loadingTokenPasswords,
   toggleTokenVisibility,
+  toggleTokenPasswordVisibility,
   copyTokenKey,
+  copyTokenPassword,
   copyTokenConnectionString,
   manageToken,
   onOpenLink,
@@ -490,6 +552,7 @@ export const getTokensColumns = ({
   groupRatios = {},
   credentialModeEnabled = false,
   showCredentialUsernameColumn = false,
+  showCredentialPasswordColumn = false,
 }) => {
   const columns = [
     {
@@ -504,6 +567,24 @@ export const getTokensColumns = ({
       dataIndex: 'username',
       key: 'credential_username',
       render: (text) => renderCredentialUsername(text, t),
+    });
+  }
+
+  if (showCredentialPasswordColumn) {
+    columns.push({
+      title: t('Password'),
+      dataIndex: 'password',
+      key: 'credential_password',
+      render: (text, record) =>
+        renderTokenPassword(
+          text,
+          record,
+          showPasswords,
+          resolvedTokenPasswords,
+          loadingTokenPasswords,
+          toggleTokenPasswordVisibility,
+          copyTokenPassword,
+        ),
     });
   }
 
@@ -577,7 +658,9 @@ export const getTokensColumns = ({
       render: (text, record) => {
         return (
           <div>
-            {record.expired_time === -1 ? t('Never expires') : renderTimestamp(text)}
+            {record.expired_time === -1
+              ? t('Never expires')
+              : renderTimestamp(text)}
           </div>
         );
       },

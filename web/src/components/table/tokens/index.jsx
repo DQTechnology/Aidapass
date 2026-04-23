@@ -73,6 +73,9 @@ function TokensPage() {
   const showCredentialUsernameColumn =
     credentialModeEnabled ||
     tokensData.tokens.some((token) => Boolean(token.username));
+  const showCredentialPasswordColumn =
+    credentialModeEnabled ||
+    tokensData.tokens.some((token) => Boolean(token.password));
 
   // Keep latest data for handlers inside notifications
   useEffect(() => {
@@ -446,6 +449,7 @@ function TokensPage() {
           {...tokensData}
           credentialModeEnabled={credentialModeEnabled}
           showCredentialUsernameColumn={showCredentialUsernameColumn}
+          showCredentialPasswordColumn={showCredentialPasswordColumn}
         />
       </CardPro>
     </>

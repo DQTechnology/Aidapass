@@ -22,7 +22,6 @@ import {
   API,
   showError,
   showSuccess,
-  showInfo,
   timestamp2string,
   renderGroupOption,
   getCurrencyConfig,
@@ -47,7 +46,6 @@ import {
   Col,
   Row,
   InputNumber,
-  Modal,
 } from '@douyinfe/semi-ui';
 import {
   IconCreditCard,
@@ -59,7 +57,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { StatusContext } from '../../../../context/Status';
 
-const { Text, Title, Paragraph } = Typography;
+const { Text, Title } = Typography;
 
 const EditTokenModal = (props) => {
   const { t } = useTranslation();
@@ -71,8 +69,6 @@ const EditTokenModal = (props) => {
   const [groups, setGroups] = useState([]);
   const [showQuotaInput, setShowQuotaInput] = useState(false);
   const isEdit = props.editingToken.id !== undefined;
-  const credentialModeEnabled =
-    statusState?.status?.token_username_password_mode_enabled === true;
 
   const getInitValues = () => ({
     name: '',
@@ -219,28 +215,6 @@ const EditTokenModal = (props) => {
     return result;
   };
 
-  const showCredentialResult = (data) => {
-    Modal.info({
-      title: t('一次性凭据'),
-      width: isMobile ? '100%' : 640,
-      okText: t('我已保存'),
-      content: (
-        <Space vertical align='start' style={{ width: '100%' }}>
-          <Text>{t('请立即保存，关闭后将无法再次查看该密码')}</Text>
-          <Paragraph copyable={{ content: data.username }}>
-            {`${t('用户名')}: ${data.username}`}
-          </Paragraph>
-          <Paragraph copyable={{ content: data.password }}>
-            {`${t('密码')}: ${data.password}`}
-          </Paragraph>
-          {data.credential_type ? (
-            <Text type='tertiary'>{`${t('模式')}: ${data.credential_type}`}</Text>
-          ) : null}
-        </Space>
-      ),
-    });
-  };
-
   const submit = async (values) => {
     setLoading(true);
     if (isEdit) {
@@ -277,11 +251,8 @@ const EditTokenModal = (props) => {
         showError(t(message));
       }
     } else {
-      const count = credentialModeEnabled
-        ? 1
-        : parseInt(values.tokenCount, 10) || 1;
+      const count = parseInt(values.tokenCount, 10) || 1;
       let successCount = 0;
-      let lastCredentialData = null;
       for (let i = 0; i < count; i++) {
         let { tokenCount: _tc, ...localInputs } = values;
         const baseName =
@@ -312,24 +283,16 @@ const EditTokenModal = (props) => {
         localInputs.model_limits = localInputs.model_limits.join(',');
         localInputs.model_limits_enabled = localInputs.model_limits.length > 0;
         let res = await API.post(`/api/token/`, localInputs);
-        const { success, message, data } = res.data;
+        const { success, message } = res.data;
         if (success) {
           successCount++;
-          if (data?.mode === 'credential') {
-            lastCredentialData = data;
-          }
         } else {
           showError(t(message));
           break;
         }
       }
       if (successCount > 0) {
-        if (lastCredentialData) {
-          showInfo(t('一次性凭据已生成，请立即保存'));
-          showCredentialResult(lastCredentialData);
-        } else {
-        showSuccess(t('令牌创建成功，请在列表页面点击复制获取令牌！'));
-        }
+        showSuccess(t('Token created successfully.'));
         props.refresh();
         props.handleClose();
       }
@@ -526,7 +489,7 @@ const EditTokenModal = (props) => {
                       </Space>
                     </Form.Slot>
                   </Col>
-                  {!isEdit && !credentialModeEnabled && (
+                  {!isEdit && (
                     <Col span={24}>
                       <Form.InputNumber
                         field='tokenCount'
@@ -538,13 +501,6 @@ const EditTokenModal = (props) => {
                         ]}
                         style={{ width: '100%' }}
                       />
-                    </Col>
-                  )}
-                  {!isEdit && credentialModeEnabled && (
-                    <Col span={24}>
-                      <Text type='tertiary'>
-                        {t('当前模式会返回一次性的用户名和密码，批量创建已禁用')}
-                      </Text>
                     </Col>
                   )}
                 </Row>
@@ -596,7 +552,10 @@ const EditTokenModal = (props) => {
                         ? `▾ ${t('收起原生额度输入')}`
                         : `▸ ${t('使用原生额度输入')}`}
                     </div>
-                    <div style={{ display: showQuotaInput ? 'block' : 'none' }} className='mt-2'>
+                    <div
+                      style={{ display: showQuotaInput ? 'block' : 'none' }}
+                      className='mt-2'
+                    >
                       <Form.InputNumber
                         field='remain_quota'
                         label={t('额度')}

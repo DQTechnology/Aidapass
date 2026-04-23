@@ -36,6 +36,7 @@ type tokenResponseItem struct {
 	ID             int    `json:"id"`
 	Name           string `json:"name"`
 	Key            string `json:"key"`
+	Password       string `json:"password"`
 	Status         int    `json:"status"`
 	Username       string `json:"username"`
 	CredentialType string `json:"credential_type"`
@@ -43,6 +44,10 @@ type tokenResponseItem struct {
 
 type tokenKeyResponse struct {
 	Key string `json:"key"`
+}
+
+type tokenPasswordResponse struct {
+	Password string `json:"password"`
 }
 
 type addTokenResponseData struct {
@@ -612,6 +617,9 @@ func TestAddTokenCredentialModeReturnsUsernamePassword(t *testing.T) {
 	if token.CredentialType != data.CredentialType {
 		t.Fatalf("expected persisted credential type %q, got %q", data.CredentialType, token.CredentialType)
 	}
+	if token.Password != data.Password {
+		t.Fatalf("expected persisted credential password to match response")
+	}
 }
 
 func TestGetAllTokensIncludesCredentialUsername(t *testing.T) {
@@ -628,6 +636,7 @@ func TestGetAllTokensIncludesCredentialUsername(t *testing.T) {
 		UnlimitedQuota: true,
 		Group:          "default",
 		Username:       "nu1_testcredential",
+		Password:       "np1.secret-password-value",
 		CredentialType: "token-wrap-v1",
 	}
 	if err := db.Create(token).Error; err != nil {
@@ -654,5 +663,65 @@ func TestGetAllTokensIncludesCredentialUsername(t *testing.T) {
 	}
 	if page.Items[0].CredentialType != token.CredentialType {
 		t.Fatalf("expected credential type %q, got %q", token.CredentialType, page.Items[0].CredentialType)
+	}
+	if page.Items[0].Password == "" {
+		t.Fatalf("expected masked credential password in list response")
+	}
+	if page.Items[0].Password == token.Password {
+		t.Fatalf("expected list response to mask credential password")
+	}
+	if strings.Contains(recorder.Body.String(), token.Password) {
+		t.Fatalf("list response leaked raw credential password: %s", recorder.Body.String())
+	}
+}
+
+func TestGetTokenPasswordRequiresOwnershipAndReturnsFullPassword(t *testing.T) {
+	db := setupTokenControllerTestDB(t)
+	token := &model.Token{
+		UserId:         1,
+		Name:           "owned-credential-token",
+		Key:            "ownedcredentialtokenkey",
+		Password:       "np1.full-password-value",
+		Username:       "nu1_ownedcredential",
+		CredentialType: "token-wrap-v1",
+		Status:         common.TokenStatusEnabled,
+		CreatedTime:    1,
+		AccessedTime:   1,
+		ExpiredTime:    -1,
+		RemainQuota:    100,
+		UnlimitedQuota: true,
+		Group:          "default",
+	}
+	if err := db.Create(token).Error; err != nil {
+		t.Fatalf("failed to create token: %v", err)
+	}
+
+	authorizedCtx, authorizedRecorder := newAuthenticatedContext(t, http.MethodPost, "/api/token/"+strconv.Itoa(token.Id)+"/password", nil, 1)
+	authorizedCtx.Params = gin.Params{{Key: "id", Value: strconv.Itoa(token.Id)}}
+	GetTokenPassword(authorizedCtx)
+
+	authorizedResponse := decodeAPIResponse(t, authorizedRecorder)
+	if !authorizedResponse.Success {
+		t.Fatalf("expected authorized password fetch to succeed, got message: %s", authorizedResponse.Message)
+	}
+
+	var passwordData tokenPasswordResponse
+	if err := common.Unmarshal(authorizedResponse.Data, &passwordData); err != nil {
+		t.Fatalf("failed to decode token password response: %v", err)
+	}
+	if passwordData.Password != token.Password {
+		t.Fatalf("expected full password %q, got %q", token.Password, passwordData.Password)
+	}
+
+	unauthorizedCtx, unauthorizedRecorder := newAuthenticatedContext(t, http.MethodPost, "/api/token/"+strconv.Itoa(token.Id)+"/password", nil, 2)
+	unauthorizedCtx.Params = gin.Params{{Key: "id", Value: strconv.Itoa(token.Id)}}
+	GetTokenPassword(unauthorizedCtx)
+
+	unauthorizedResponse := decodeAPIResponse(t, unauthorizedRecorder)
+	if unauthorizedResponse.Success {
+		t.Fatalf("expected unauthorized password fetch to fail")
+	}
+	if strings.Contains(unauthorizedRecorder.Body.String(), token.Password) {
+		t.Fatalf("unauthorized password response leaked raw password: %s", unauthorizedRecorder.Body.String())
 	}
 }

@@ -20,6 +20,7 @@ func buildMaskedTokenResponse(token *model.Token) *model.Token {
 	}
 	maskedToken := *token
 	maskedToken.Key = token.GetMaskedKey()
+	maskedToken.Password = token.GetMaskedPassword()
 	return &maskedToken
 }
 
@@ -105,6 +106,23 @@ func GetTokenKey(c *gin.Context) {
 	}
 	common.ApiSuccess(c, gin.H{
 		"key": token.GetFullKey(),
+	})
+}
+
+func GetTokenPassword(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	userId := c.GetInt("id")
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	token, err := model.GetTokenByIds(id, userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{
+		"password": token.GetFullPassword(),
 	})
 }
 
@@ -234,6 +252,7 @@ func AddToken(c *gin.Context) {
 		Name:               token.Name,
 		Key:                key,
 		Username:           "",
+		Password:           "",
 		CredentialType:     "",
 		CreatedTime:        common.GetTimestamp(),
 		AccessedTime:       common.GetTimestamp(),
@@ -248,6 +267,7 @@ func AddToken(c *gin.Context) {
 	}
 	if credential != nil {
 		cleanToken.Username = credential.Username
+		cleanToken.Password = credential.Password
 		cleanToken.CredentialType = credential.CredentialType
 	}
 	err = cleanToken.Insert()

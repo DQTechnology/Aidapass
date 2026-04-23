@@ -81,6 +81,7 @@ const SystemSetting = () => {
     TurnstileSiteKey: '',
     TurnstileSecretKey: '',
     RegisterEnabled: '',
+    'token_setting.username_password_mode_enabled': '',
     'passkey.enabled': '',
     'passkey.rp_display_name': '',
     'passkey.rp_id': '',
@@ -180,6 +181,7 @@ const SystemSetting = () => {
           case 'TelegramOAuthEnabled':
           case 'RegisterEnabled':
           case 'TurnstileCheckEnabled':
+          case 'token_setting.username_password_mode_enabled':
           case 'EmailDomainRestrictionEnabled':
           case 'EmailAliasRestrictionEnabled':
           case 'SMTPSSLEnabled':
@@ -805,6 +807,18 @@ const SystemSetting = () => {
                         }
                       >
                         {t('启用SSRF防护（推荐开启以保护服务器安全）')}
+                      </Form.Checkbox>
+                      <Form.Checkbox
+                        field='token_setting.username_password_mode_enabled'
+                        noLabel
+                        onChange={(e) =>
+                          handleCheckboxChange(
+                            'token_setting.username_password_mode_enabled',
+                            e,
+                          )
+                        }
+                      >
+                        {t('Enable token username/password mode')}
                       </Form.Checkbox>
                     </Col>
                   </Row>

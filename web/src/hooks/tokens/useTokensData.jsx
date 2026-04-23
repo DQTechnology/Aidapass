@@ -31,6 +31,7 @@ import { ITEMS_PER_PAGE } from '../../constants';
 import { useTableCompactMode } from '../common/useTableCompactMode';
 import {
   fetchTokenKey as fetchTokenKeyById,
+  fetchTokenPassword as fetchTokenPasswordById,
   fetchTokenKeysBatch,
   getServerAddress,
   encodeChannelConnectionString,
@@ -64,6 +65,10 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
   const [resolvedTokenKeys, setResolvedTokenKeys] = useState({});
   const [loadingTokenKeys, setLoadingTokenKeys] = useState({});
   const keyRequestsRef = useRef({});
+  const [showPasswords, setShowPasswords] = useState({});
+  const [resolvedTokenPasswords, setResolvedTokenPasswords] = useState({});
+  const [loadingTokenPasswords, setLoadingTokenPasswords] = useState({});
+  const passwordRequestsRef = useRef({});
 
   // Form state
   const [formApi, setFormApi] = useState(null);
@@ -98,6 +103,7 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     setActivePage(payload.page || 1);
     setPageSize(payload.page_size || pageSize);
     setShowKeys({});
+    setShowPasswords({});
   };
 
   // Load tokens function
@@ -199,6 +205,80 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     }
   };
 
+  const fetchTokenPassword = async (tokenOrId, options = {}) => {
+    const { suppressError = false } = options;
+    const tokenId =
+      typeof tokenOrId === 'object' ? tokenOrId?.id : Number(tokenOrId);
+
+    if (!tokenId) {
+      const error = new Error(t('Token does not exist.'));
+      if (!suppressError) {
+        showError(error.message);
+      }
+      throw error;
+    }
+
+    if (resolvedTokenPasswords[tokenId]) {
+      return resolvedTokenPasswords[tokenId];
+    }
+
+    if (passwordRequestsRef.current[tokenId]) {
+      return passwordRequestsRef.current[tokenId];
+    }
+
+    const request = (async () => {
+      setLoadingTokenPasswords((prev) => ({ ...prev, [tokenId]: true }));
+      try {
+        const fullPassword = await fetchTokenPasswordById(tokenId);
+        setResolvedTokenPasswords((prev) => ({
+          ...prev,
+          [tokenId]: fullPassword,
+        }));
+        return fullPassword;
+      } catch (error) {
+        const normalizedError = new Error(
+          error?.message || t('Failed to fetch token password'),
+        );
+        if (!suppressError) {
+          showError(normalizedError.message);
+        }
+        throw normalizedError;
+      } finally {
+        delete passwordRequestsRef.current[tokenId];
+        setLoadingTokenPasswords((prev) => {
+          const next = { ...prev };
+          delete next[tokenId];
+          return next;
+        });
+      }
+    })();
+
+    passwordRequestsRef.current[tokenId] = request;
+    return request;
+  };
+
+  const toggleTokenPasswordVisibility = async (record) => {
+    const tokenId = record?.id;
+    if (!tokenId) {
+      return;
+    }
+
+    if (showPasswords[tokenId]) {
+      setShowPasswords((prev) => ({ ...prev, [tokenId]: false }));
+      return;
+    }
+
+    const fullPassword = await fetchTokenPassword(record);
+    if (fullPassword) {
+      setShowPasswords((prev) => ({ ...prev, [tokenId]: true }));
+    }
+  };
+
+  const copyTokenPassword = async (record) => {
+    const fullPassword = await fetchTokenPassword(record);
+    await copyText(fullPassword);
+  };
+
   const copyTokenKey = async (record) => {
     const fullKey = await fetchTokenKey(record);
     await copyText(`sk-${fullKey}`);
@@ -296,8 +376,7 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
   // Search tokens function
   const searchTokens = async (page = 1, size = pageSize) => {
     const normalizedPage = Number.isInteger(page) && page > 0 ? page : 1;
-    const normalizedSize =
-      Number.isInteger(size) && size > 0 ? size : pageSize;
+    const normalizedSize = Number.isInteger(size) && size > 0 ? size : pageSize;
 
     const { searchKeyword, searchToken } = getFormValues();
     if (searchKeyword === '' && searchToken === '') {
@@ -479,6 +558,10 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     setShowKeys,
     resolvedTokenKeys,
     loadingTokenKeys,
+    showPasswords,
+    setShowPasswords,
+    resolvedTokenPasswords,
+    loadingTokenPasswords,
 
     // Form state
     formApi,
@@ -491,8 +574,11 @@ export const useTokensData = (openFluentNotification, openCCSwitchModal) => {
     refresh,
     copyText,
     fetchTokenKey,
+    fetchTokenPassword,
     toggleTokenVisibility,
+    toggleTokenPasswordVisibility,
     copyTokenKey,
+    copyTokenPassword,
     copyTokenConnectionString,
     onOpenLink,
     manageToken,

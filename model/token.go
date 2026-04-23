@@ -16,6 +16,7 @@ type Token struct {
 	UserId             int            `json:"user_id" gorm:"index"`
 	Key                string         `json:"key" gorm:"type:varchar(128);uniqueIndex"`
 	Username           string         `json:"username" gorm:"type:varchar(64);index"`
+	Password           string         `json:"password" gorm:"type:text"`
 	CredentialType     string         `json:"credential_type" gorm:"type:varchar(32);default:''"`
 	Status             int            `json:"status" gorm:"default:1"`
 	Name               string         `json:"name" gorm:"index" `
@@ -56,6 +57,27 @@ func (token *Token) GetFullKey() string {
 
 func (token *Token) GetMaskedKey() string {
 	return MaskTokenKey(token.Key)
+}
+
+func MaskTokenPassword(password string) string {
+	if password == "" {
+		return ""
+	}
+	if len(password) <= 8 {
+		return strings.Repeat("*", len(password))
+	}
+	if len(password) <= 16 {
+		return password[:4] + "****" + password[len(password)-4:]
+	}
+	return password[:6] + "********" + password[len(password)-6:]
+}
+
+func (token *Token) GetFullPassword() string {
+	return token.Password
+}
+
+func (token *Token) GetMaskedPassword() string {
+	return MaskTokenPassword(token.Password)
 }
 
 func (token *Token) GetIpLimits() []string {
