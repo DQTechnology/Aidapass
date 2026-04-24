@@ -165,6 +165,14 @@ func SetRelayRouter(router *gin.Engine) {
 		httpRouter.DELETE("/models/:model", controller.RelayNotImplemented)
 	}
 
+	imageTaskRouter := router.Group("/v1")
+	imageTaskRouter.Use(middleware.RouteTag("relay"))
+	imageTaskRouter.Use(middleware.TokenOrUserAuth())
+	{
+		imageTaskRouter.GET("/images/tasks/:task_id", controller.GetImageTaskStatus)
+		imageTaskRouter.GET("/images/tasks/:task_id/content/:index", controller.GetImageTaskContent)
+	}
+
 	relayMjRouter := router.Group("/mj")
 	relayMjRouter.Use(middleware.RouteTag("relay"))
 	relayMjRouter.Use(middleware.SystemPerformanceCheck())

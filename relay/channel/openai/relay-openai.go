@@ -565,6 +565,10 @@ func OpenaiHandlerWithUsage(c *gin.Context, info *relaycommon.RelayInfo, resp *h
 		return nil, types.NewOpenAIError(err, types.ErrorCodeReadResponseBodyFailed, http.StatusInternalServerError)
 	}
 
+	if _, recordErr := service.MaybeRecordAsyncImageTask(info, responseBody); recordErr != nil {
+		logger.LogError(c, "record async image task failed: "+recordErr.Error())
+	}
+
 	var usageResp dto.SimpleResponse
 	err = common.Unmarshal(responseBody, &usageResp)
 	if err != nil {
