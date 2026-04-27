@@ -218,6 +218,7 @@ func TestRequestPayWechatModeReturnsQRCodePayload(t *testing.T) {
 	topUp := model.GetTopUpByTradeNo(payload.TradeNo)
 	require.NotNil(t, topUp)
 	require.Equal(t, common.TopUpStatusPending, topUp.Status)
+	require.JSONEq(t, `{"provider":"wechat_native_v2"}`, topUp.ProviderPayload)
 }
 
 func TestRequestPayWechatModeMarksFailedOnBusinessFailure(t *testing.T) {
@@ -338,6 +339,7 @@ func TestRequestPayWechatModeKeepsPendingOnTransportTimeout(t *testing.T) {
 	topUp := model.GetTopUpByTradeNo(payload.TradeNo)
 	require.NotNil(t, topUp)
 	require.Equal(t, common.TopUpStatusPending, topUp.Status)
+	require.JSONEq(t, `{"provider":"wechat_native_v2"}`, topUp.ProviderPayload)
 }
 
 func TestWeChatTopUpNotifyCreditsQuota(t *testing.T) {
@@ -574,13 +576,13 @@ func TestGetWalletPayStatusExpiresFromCreateTime(t *testing.T) {
 		UserId:        13,
 		Amount:        1,
 		Money:         1,
-		TradeNo:       "wallet-expired-trade",
+		TradeNo:       model.NativeWeChatWalletTradeNoPrefix + "13NOexpired",
 		PaymentMethod: model.PaymentMethodWxpay,
 		CreateTime:    time.Now().Add(-service.WeChatV2ExpireWindow - time.Minute).Unix(),
 		Status:        common.TopUpStatusPending,
 	}).Error)
 
-	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/user/pay/status?trade_no=wallet-expired-trade", nil, 13)
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/user/pay/status?trade_no="+model.NativeWeChatWalletTradeNoPrefix+"13NOexpired", nil, 13)
 
 	GetWalletPayStatus(ctx)
 
@@ -589,8 +591,65 @@ func TestGetWalletPayStatusExpiresFromCreateTime(t *testing.T) {
 
 	var payload walletWeChatPayResponse
 	require.NoError(t, common.Unmarshal(response.Data, &payload))
-	require.Equal(t, "wallet-expired-trade", payload.TradeNo)
+	require.Equal(t, model.NativeWeChatWalletTradeNoPrefix+"13NOexpired", payload.TradeNo)
 	require.Equal(t, common.TopUpStatusExpired, payload.Status)
+	require.Equal(t, model.PaymentMethodWxpay, payload.PaymentMethod)
+}
+
+func TestGetWalletPayStatusExpiresMarkedNativeTopUpWithoutPrefix(t *testing.T) {
+	setupTopUpWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 22)
+
+	require.NoError(t, model.DB.Create(&model.TopUp{
+		UserId:          22,
+		Amount:          1,
+		Money:           1,
+		TradeNo:         "USR22NOmarkednative",
+		PaymentMethod:   model.PaymentMethodWxpay,
+		CreateTime:      time.Now().Add(-service.WeChatV2ExpireWindow - time.Minute).Unix(),
+		Status:          common.TopUpStatusPending,
+		ProviderPayload: `{"provider":"wechat_native_v2"}`,
+	}).Error)
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/user/pay/status?trade_no=USR22NOmarkednative", nil, 22)
+
+	GetWalletPayStatus(ctx)
+
+	response := decodeAPIResponse(t, recorder)
+	require.True(t, response.Success)
+
+	var payload walletWeChatPayResponse
+	require.NoError(t, common.Unmarshal(response.Data, &payload))
+	require.Equal(t, "USR22NOmarkednative", payload.TradeNo)
+	require.Equal(t, common.TopUpStatusExpired, payload.Status)
+	require.Equal(t, model.PaymentMethodWxpay, payload.PaymentMethod)
+}
+
+func TestGetWalletPayStatusDoesNotExpireLegacyEpayWxpayTopUp(t *testing.T) {
+	setupTopUpWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 21)
+
+	require.NoError(t, model.DB.Create(&model.TopUp{
+		UserId:        21,
+		Amount:        1,
+		Money:         1,
+		TradeNo:       "USR21NOlegacywxpay",
+		PaymentMethod: model.PaymentMethodWxpay,
+		CreateTime:    time.Now().Add(-service.WeChatV2ExpireWindow - time.Minute).Unix(),
+		Status:        common.TopUpStatusPending,
+	}).Error)
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/user/pay/status?trade_no=USR21NOlegacywxpay", nil, 21)
+
+	GetWalletPayStatus(ctx)
+
+	response := decodeAPIResponse(t, recorder)
+	require.True(t, response.Success)
+
+	var payload walletWeChatPayResponse
+	require.NoError(t, common.Unmarshal(response.Data, &payload))
+	require.Equal(t, "USR21NOlegacywxpay", payload.TradeNo)
+	require.Equal(t, common.TopUpStatusPending, payload.Status)
 	require.Equal(t, model.PaymentMethodWxpay, payload.PaymentMethod)
 }
 

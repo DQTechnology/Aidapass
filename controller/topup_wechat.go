@@ -67,7 +67,7 @@ func RequestWeChatNativeTopUp(c *gin.Context) {
 
 	createTime := time.Now()
 	expireAt := service.ResolveWeChatV2ExpireAt(createTime, time.Time{})
-	tradeNo := fmt.Sprintf("USR%dNO%s%d", userID, common.GetRandomString(6), createTime.Unix())
+	tradeNo := fmt.Sprintf("%s%dNO%s%d", model.NativeWeChatWalletTradeNoPrefix, userID, common.GetRandomString(6), createTime.Unix())
 
 	amount := req.Amount
 	if operation_setting.GetQuotaDisplayType() == operation_setting.QuotaDisplayTypeTokens {
@@ -84,6 +84,9 @@ func RequestWeChatNativeTopUp(c *gin.Context) {
 		PaymentMethod: model.PaymentMethodWxpay,
 		CreateTime:    createTime.Unix(),
 		Status:        common.TopUpStatusPending,
+		ProviderPayload: common.GetJsonString(map[string]string{
+			"provider": setting.PaymentProviderModeWeChatNativeV2,
+		}),
 	}
 	if err := topUp.Insert(); err != nil {
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "failed to create order"})

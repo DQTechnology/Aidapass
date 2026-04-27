@@ -10,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/cachex"
+	"github.com/QuantumNous/new-api/setting"
 	"github.com/samber/hot"
 	"gorm.io/gorm"
 )
@@ -33,8 +34,9 @@ const (
 )
 
 var (
-	ErrSubscriptionOrderNotFound      = errors.New("subscription order not found")
-	ErrSubscriptionOrderStatusInvalid = errors.New("subscription order status invalid")
+	ErrSubscriptionOrderNotFound        = errors.New("subscription order not found")
+	ErrSubscriptionOrderStatusInvalid   = errors.New("subscription order status invalid")
+	ErrSubscriptionPurchaseLimitReached = errors.New("subscription purchase limit reached")
 )
 
 const (
@@ -49,6 +51,11 @@ var (
 	subscriptionPlanCache     *cachex.HybridCache[SubscriptionPlan]
 	subscriptionPlanInfoCache *cachex.HybridCache[SubscriptionPlanInfo]
 )
+
+type subscriptionOrderProviderPayload struct {
+	Provider       string `json:"provider"`
+	CheckoutIssued *bool  `json:"checkout_issued,omitempty"`
+}
 
 func subscriptionPlanCacheTTL() time.Duration {
 	ttlSeconds := common.GetEnvOrDefault("SUBSCRIPTION_PLAN_CACHE_TTL", 300)
@@ -229,6 +236,47 @@ func GetSubscriptionOrderByTradeNo(tradeNo string) *SubscriptionOrder {
 	return &order
 }
 
+func GetSubscriptionOrderByTradeNoAndUserID(tradeNo string, userID int) *SubscriptionOrder {
+	if tradeNo == "" || userID <= 0 {
+		return nil
+	}
+	var order SubscriptionOrder
+	if err := DB.Where("trade_no = ? AND user_id = ?", tradeNo, userID).First(&order).Error; err != nil {
+		return nil
+	}
+	return &order
+}
+
+func UpdatePendingSubscriptionOrderStatus(tradeNo string, expectedPaymentMethod string, targetStatus string) error {
+	if tradeNo == "" {
+		return errors.New("tradeNo is empty")
+	}
+
+	refCol := "`trade_no`"
+	if common.UsingPostgreSQL {
+		refCol = `"trade_no"`
+	}
+
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var order SubscriptionOrder
+		if err := tx.Set("gorm:query_option", "FOR UPDATE").Where(refCol+" = ?", tradeNo).First(&order).Error; err != nil {
+			return ErrSubscriptionOrderNotFound
+		}
+		if expectedPaymentMethod != "" && order.PaymentMethod != expectedPaymentMethod {
+			return ErrPaymentMethodMismatch
+		}
+		if order.Status != common.TopUpStatusPending {
+			return ErrSubscriptionOrderStatusInvalid
+		}
+
+		order.Status = targetStatus
+		if targetStatus != common.TopUpStatusPending && order.CompleteTime == 0 {
+			order.CompleteTime = common.GetTimestamp()
+		}
+		return tx.Save(&order).Error
+	})
+}
+
 // User subscription instance
 type UserSubscription struct {
 	Id     int `json:"id"`
@@ -385,6 +433,176 @@ func CountUserSubscriptionsByPlan(userId int, planId int) (int64, error) {
 	return count, nil
 }
 
+func CountActiveUserSubscriptionsByPlan(userId int, planId int) (int64, error) {
+	return countActiveUserSubscriptionsByPlanTx(nil, userId, planId)
+}
+
+func countActiveUserSubscriptionsByPlanTx(tx *gorm.DB, userId int, planId int) (int64, error) {
+	if userId <= 0 || planId <= 0 {
+		return 0, errors.New("invalid userId or planId")
+	}
+	if tx == nil {
+		tx = DB
+	}
+	now := GetDBTimestampTx(tx)
+	var count int64
+	if err := tx.Model(&UserSubscription{}).
+		Where("user_id = ? AND plan_id = ? AND status = ? AND end_time > ?", userId, planId, "active", now).
+		Count(&count).Error; err != nil {
+		return 0, err
+	}
+	return count, nil
+}
+
+func CountPendingSubscriptionOrdersByPlan(userId int, planId int) (int64, error) {
+	return countRelevantPendingSubscriptionOrdersByPlanTx(nil, userId, planId)
+}
+
+func countRelevantPendingSubscriptionOrdersByPlanTx(tx *gorm.DB, userId int, planId int) (int64, error) {
+	if userId <= 0 || planId <= 0 {
+		return 0, errors.New("invalid userId or planId")
+	}
+	if tx == nil {
+		tx = DB
+	}
+	now := GetDBTimestampTx(tx)
+	var orders []SubscriptionOrder
+	if err := tx.Where("user_id = ? AND plan_id = ? AND status = ?", userId, planId, common.TopUpStatusPending).
+		Find(&orders).Error; err != nil {
+		return 0, err
+	}
+	var count int64
+	for i := range orders {
+		if shouldCountPendingSubscriptionOrder(&orders[i], now) {
+			count++
+		}
+	}
+	return count, nil
+}
+
+func shouldCountPendingSubscriptionOrder(order *SubscriptionOrder, now int64) bool {
+	if order == nil || order.Status != common.TopUpStatusPending {
+		return false
+	}
+	if isTransportUnknownWeChatNativePendingSubscriptionOrder(order) {
+		return false
+	}
+	return !isExpiredWeChatNativePendingSubscriptionOrder(order, now)
+}
+
+func parseSubscriptionOrderProviderPayload(order *SubscriptionOrder) (subscriptionOrderProviderPayload, bool) {
+	if order == nil || strings.TrimSpace(order.ProviderPayload) == "" {
+		return subscriptionOrderProviderPayload{}, false
+	}
+
+	var payload subscriptionOrderProviderPayload
+	if err := common.UnmarshalJsonStr(order.ProviderPayload, &payload); err != nil {
+		return subscriptionOrderProviderPayload{}, false
+	}
+	return payload, true
+}
+
+func isTransportUnknownWeChatNativePendingSubscriptionOrder(order *SubscriptionOrder) bool {
+	if order == nil || order.PaymentMethod != PaymentMethodWxpay {
+		return false
+	}
+	payload, ok := parseSubscriptionOrderProviderPayload(order)
+	if !ok {
+		return false
+	}
+	if strings.TrimSpace(payload.Provider) != setting.PaymentProviderModeWeChatNativeV2 {
+		return false
+	}
+	return payload.CheckoutIssued != nil && !*payload.CheckoutIssued
+}
+
+func isExpiredWeChatNativePendingSubscriptionOrder(order *SubscriptionOrder, now int64) bool {
+	if order == nil || order.PaymentMethod != PaymentMethodWxpay || order.CreateTime <= 0 {
+		return false
+	}
+	payload, ok := parseSubscriptionOrderProviderPayload(order)
+	if !ok {
+		return false
+	}
+	if strings.TrimSpace(payload.Provider) != setting.PaymentProviderModeWeChatNativeV2 {
+		return false
+	}
+	expireAt := common.ResolveWeChatV2ExpireAt(time.Unix(order.CreateTime, 0), time.Time{})
+	return expireAt.Unix() <= now
+}
+
+func lockUserForSubscriptionOrderTx(tx *gorm.DB, userId int) error {
+	if tx == nil || userId <= 0 {
+		return errors.New("invalid user lock args")
+	}
+
+	var user User
+	return tx.Set("gorm:query_option", "FOR UPDATE").
+		Select("id").
+		Where("id = ?", userId).
+		First(&user).Error
+}
+
+func CreatePendingSubscriptionOrderUnderCap(order *SubscriptionOrder, plan *SubscriptionPlan) error {
+	if order == nil || order.UserId <= 0 || order.PlanId <= 0 {
+		return errors.New("invalid subscription order")
+	}
+	if plan == nil || plan.Id <= 0 || plan.Id != order.PlanId {
+		return errors.New("invalid plan")
+	}
+
+	return DB.Transaction(func(tx *gorm.DB) error {
+		if err := lockUserForSubscriptionOrderTx(tx, order.UserId); err != nil {
+			return err
+		}
+		if plan.MaxPurchasePerUser > 0 {
+			activeCount, err := countActiveUserSubscriptionsByPlanTx(tx, order.UserId, plan.Id)
+			if err != nil {
+				return err
+			}
+			pendingCount, err := countRelevantPendingSubscriptionOrdersByPlanTx(tx, order.UserId, plan.Id)
+			if err != nil {
+				return err
+			}
+			if activeCount+pendingCount >= int64(plan.MaxPurchasePerUser) {
+				return ErrSubscriptionPurchaseLimitReached
+			}
+		}
+		if order.CreateTime == 0 {
+			order.CreateTime = GetDBTimestampTx(tx)
+		}
+		if strings.TrimSpace(order.Status) == "" {
+			order.Status = common.TopUpStatusPending
+		}
+		return tx.Create(order).Error
+	})
+}
+
+func EnsureSubscriptionPurchaseAllowed(userId int, plan *SubscriptionPlan) error {
+	if plan == nil || plan.Id <= 0 {
+		return errors.New("invalid plan")
+	}
+	if userId <= 0 {
+		return errors.New("invalid user id")
+	}
+	if plan.MaxPurchasePerUser <= 0 {
+		return nil
+	}
+
+	activeCount, err := countActiveUserSubscriptionsByPlanTx(nil, userId, plan.Id)
+	if err != nil {
+		return err
+	}
+	pendingCount, err := countRelevantPendingSubscriptionOrdersByPlanTx(nil, userId, plan.Id)
+	if err != nil {
+		return err
+	}
+	if activeCount+pendingCount >= int64(plan.MaxPurchasePerUser) {
+		return ErrSubscriptionPurchaseLimitReached
+	}
+	return nil
+}
+
 func getUserGroupByIdTx(tx *gorm.DB, userId int) (string, error) {
 	if userId <= 0 {
 		return "", errors.New("invalid userId")
@@ -435,6 +653,10 @@ func downgradeUserGroupForSubscriptionTx(tx *gorm.DB, sub *UserSubscription, now
 }
 
 func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *SubscriptionPlan, source string) (*UserSubscription, error) {
+	return createUserSubscriptionFromPlanTx(tx, userId, plan, source, true)
+}
+
+func createUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *SubscriptionPlan, source string, enforceMaxPurchase bool) (*UserSubscription, error) {
 	if tx == nil {
 		return nil, errors.New("tx is nil")
 	}
@@ -444,7 +666,7 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 	if userId <= 0 {
 		return nil, errors.New("invalid user id")
 	}
-	if plan.MaxPurchasePerUser > 0 {
+	if enforceMaxPurchase && plan.MaxPurchasePerUser > 0 {
 		var count int64
 		if err := tx.Model(&UserSubscription{}).
 			Where("user_id = ? AND plan_id = ?", userId, plan.Id).
@@ -455,7 +677,7 @@ func CreateUserSubscriptionFromPlanTx(tx *gorm.DB, userId int, plan *Subscriptio
 			return nil, errors.New("已达到该套餐购买上限")
 		}
 	}
-	nowUnix := GetDBTimestamp()
+	nowUnix := GetDBTimestampTx(tx)
 	now := time.Unix(nowUnix, 0)
 	endUnix, err := calcPlanEndTime(now, plan)
 	if err != nil {
@@ -532,7 +754,7 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 		if order.Status != common.TopUpStatusPending {
 			return ErrSubscriptionOrderStatusInvalid
 		}
-		plan, err := GetSubscriptionPlanById(order.PlanId)
+		plan, err := getSubscriptionPlanByIdTx(tx, order.PlanId)
 		if err != nil {
 			return err
 		}
@@ -540,7 +762,7 @@ func CompleteSubscriptionOrder(tradeNo string, providerPayload string, expectedP
 			// still allow completion for already purchased orders
 		}
 		upgradeGroup = strings.TrimSpace(plan.UpgradeGroup)
-		_, err = CreateUserSubscriptionFromPlanTx(tx, order.UserId, plan, "order")
+		_, err = createUserSubscriptionFromPlanTx(tx, order.UserId, plan, "order", false)
 		if err != nil {
 			return err
 		}

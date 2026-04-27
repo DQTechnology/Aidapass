@@ -14,12 +14,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/QuantumNous/new-api/common"
 )
 
 const (
 	weChatV2TradeTypeNative = "NATIVE"
 	weChatV2TimeLayout      = "20060102150405"
-	WeChatV2ExpireWindow    = 30 * time.Minute
+	WeChatV2ExpireWindow    = common.WeChatV2ExpireWindow
 	weChatV2ExpireWindow    = WeChatV2ExpireWindow
 )
 
@@ -359,13 +361,7 @@ func buildWeChatV2Nonce(nonce string) string {
 }
 
 func ResolveWeChatV2ExpireAt(createTime time.Time, expireAt time.Time) time.Time {
-	if !expireAt.IsZero() {
-		return expireAt
-	}
-	if !createTime.IsZero() {
-		return createTime.Add(WeChatV2ExpireWindow)
-	}
-	return time.Now().Add(WeChatV2ExpireWindow)
+	return common.ResolveWeChatV2ExpireAt(createTime, expireAt)
 }
 
 func resolveWeChatV2ExpireAt(input WeChatUnifiedOrderInput) time.Time {

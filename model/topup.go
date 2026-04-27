@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
@@ -13,23 +14,25 @@ import (
 )
 
 type TopUp struct {
-	Id            int     `json:"id"`
-	UserId        int     `json:"user_id" gorm:"index"`
-	Amount        int64   `json:"amount"`
-	Money         float64 `json:"money"`
-	TradeNo       string  `json:"trade_no" gorm:"unique;type:varchar(255);index"`
-	PaymentMethod string  `json:"payment_method" gorm:"type:varchar(50)"`
-	CreateTime    int64   `json:"create_time"`
-	CompleteTime  int64   `json:"complete_time"`
-	Status        string  `json:"status"`
+	Id              int     `json:"id"`
+	UserId          int     `json:"user_id" gorm:"index"`
+	Amount          int64   `json:"amount"`
+	Money           float64 `json:"money"`
+	TradeNo         string  `json:"trade_no" gorm:"unique;type:varchar(255);index"`
+	PaymentMethod   string  `json:"payment_method" gorm:"type:varchar(50)"`
+	CreateTime      int64   `json:"create_time"`
+	CompleteTime    int64   `json:"complete_time"`
+	Status          string  `json:"status"`
+	ProviderPayload string  `json:"provider_payload" gorm:"type:text"`
 }
 
 const (
-	PaymentMethodStripe       = "stripe"
-	PaymentMethodCreem        = "creem"
-	PaymentMethodWaffo        = "waffo"
-	PaymentMethodWaffoPancake = "waffo_pancake"
-	PaymentMethodWxpay        = "wxpay"
+	PaymentMethodStripe             = "stripe"
+	PaymentMethodCreem              = "creem"
+	PaymentMethodWaffo              = "waffo"
+	PaymentMethodWaffoPancake       = "waffo_pancake"
+	PaymentMethodWxpay              = "wxpay"
+	NativeWeChatWalletTradeNoPrefix = "WXUSR"
 )
 
 var (
@@ -76,6 +79,10 @@ func GetTopUpByTradeNoAndUserID(tradeNo string, userID int) *TopUp {
 		return nil
 	}
 	return topUp
+}
+
+func IsNativeWeChatWalletTradeNo(tradeNo string) bool {
+	return strings.HasPrefix(strings.TrimSpace(tradeNo), NativeWeChatWalletTradeNoPrefix)
 }
 
 func UpdatePendingTopUpStatus(tradeNo string, expectedPaymentMethod string, targetStatus string) error {
