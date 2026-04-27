@@ -3648,6 +3648,11 @@
     "支付提供方": "Prestataire de paiement",
     "微信 AppID": "AppID WeChat",
     "当前支持 Epay 和 WeChat Direct v2。WeChat 模式下，支付地址填写统一下单 URL，商户 ID 填写 mch_id，API 密钥填写 API v2 key，回调地址请在通用设置中配置。": "Epay et WeChat Direct v2 sont actuellement pris en charge. En mode WeChat, utilisez l'URL de commande unifi?e pour l'adresse de paiement, `mch_id` pour l'identifiant marchand et la cl? API v2 pour la cl? API. Configurez l'adresse de rappel dans les param?tres g?n?raux.",
-    "请填写微信 AppID": "Veuillez saisir l'AppID WeChat"
+    "请填写微信 AppID": "Veuillez saisir l'AppID WeChat",
+    "微信支付": "Paiement WeChat",
+    "请使用微信扫描下方二维码完成支付。": "Veuillez utiliser WeChat pour scanner le code QR ci-dessous afin de finaliser le paiement.",
+    "二维码加载失败": "Impossible de charger le code QR",
+    "支付成功": "Paiement réussi",
+    "二维码已过期": "Le code QR a expiré"
   }
 }

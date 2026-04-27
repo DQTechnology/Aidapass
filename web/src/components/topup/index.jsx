@@ -39,6 +39,7 @@ import InvitationCard from './InvitationCard';
 import TransferModal from './modals/TransferModal';
 import PaymentConfirmModal from './modals/PaymentConfirmModal';
 import TopupHistoryModal from './modals/TopupHistoryModal';
+import WeChatPayQRCodeModal from './modals/WeChatPayQRCodeModal';
 
 const TopUp = () => {
   const { t } = useTranslation();
@@ -80,6 +81,8 @@ const TopUp = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [open, setOpen] = useState(false);
+  const [wechatPayOpen, setWechatPayOpen] = useState(false);
+  const [wechatPayData, setWechatPayData] = useState(null);
   const [payWay, setPayWay] = useState('');
   const [amountLoading, setAmountLoading] = useState(false);
   const [paymentLoading, setPaymentLoading] = useState(false);
@@ -295,6 +298,11 @@ const TopUp = () => {
           if (payWay === 'stripe') {
             // Stripe 支付回调处理
             window.open(data.pay_link, '_blank');
+          } else if (data?.display_mode === 'qr_code') {
+            setWechatPayData(data);
+            setWechatPayOpen(true);
+            setOpen(false);
+            return;
           } else {
             // 普通支付表单提交
             let params = data;
@@ -832,6 +840,35 @@ const TopUp = () => {
     setOpen(false);
   };
 
+  const handleWeChatPayCancel = () => {
+    setWechatPayOpen(false);
+    setWechatPayData(null);
+  };
+
+  const handleWeChatPaySuccess = async () => {
+    await getUserQuota();
+    showSuccess(t('支付成功'));
+  };
+
+  const handleWeChatPayFailed = () => {
+    showError(t('支付失败'));
+  };
+
+  const handleWeChatPayExpired = () => {
+    showInfo(t('二维码已过期'));
+  };
+
+  const fetchWalletPaymentStatus = async () => {
+    if (!wechatPayData?.trade_no) {
+      return null;
+    }
+
+    const res = await API.get(
+      `/api/user/pay/status?trade_no=${encodeURIComponent(wechatPayData.trade_no)}`,
+    );
+    return res.data?.data?.status || null;
+  };
+
   const handleTransferCancel = () => {
     setOpenTransfer(false);
   };
@@ -906,6 +943,17 @@ const TopUp = () => {
       />
 
       {/* 充值账单模态框 */}
+      <WeChatPayQRCodeModal
+        t={t}
+        visible={wechatPayOpen}
+        payData={wechatPayData}
+        onCancel={handleWeChatPayCancel}
+        fetchStatus={fetchWalletPaymentStatus}
+        onSuccess={handleWeChatPaySuccess}
+        onFailed={handleWeChatPayFailed}
+        onExpired={handleWeChatPayExpired}
+      />
+
       <TopupHistoryModal
         visible={openHistory}
         onCancel={handleHistoryCancel}

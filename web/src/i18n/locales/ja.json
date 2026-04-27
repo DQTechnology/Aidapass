@@ -3617,6 +3617,11 @@
     "支付提供方": "決済プロバイダー",
     "微信 AppID": "WeChat AppID",
     "当前支持 Epay 和 WeChat Direct v2。WeChat 模式下，支付地址填写统一下单 URL，商户 ID 填写 mch_id，API 密钥填写 API v2 key，回调地址请在通用设置中配置。": "現在は Epay と WeChat Direct v2 に対応しています。WeChat モードでは、支払いアドレスに統一下単 URL、加盟店 ID に `mch_id`、API キーに API v2 key を入力し、コールバックアドレスは一般設定で構成してください。",
-    "请填写微信 AppID": "WeChat AppID を入力してください"
+    "请填写微信 AppID": "WeChat AppID を入力してください",
+    "微信支付": "WeChat Pay",
+    "请使用微信扫描下方二维码完成支付。": "下のQRコードをWeChatでスキャンして支払いを完了してください。",
+    "二维码加载失败": "QRコードの読み込みに失敗しました",
+    "支付成功": "支払いに成功しました",
+    "二维码已过期": "QRコードの有効期限が切れました"
   }
 }
