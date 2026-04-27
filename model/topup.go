@@ -7,6 +7,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 
+	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 )
@@ -28,6 +29,7 @@ const (
 	PaymentMethodCreem        = "creem"
 	PaymentMethodWaffo        = "waffo"
 	PaymentMethodWaffoPancake = "waffo_pancake"
+	PaymentMethodWxpay        = "wxpay"
 )
 
 var (
@@ -68,6 +70,14 @@ func GetTopUpByTradeNo(tradeNo string) *TopUp {
 	return topUp
 }
 
+func GetTopUpByTradeNoAndUserID(tradeNo string, userID int) *TopUp {
+	var topUp *TopUp
+	if err := DB.Where("trade_no = ? AND user_id = ?", tradeNo, userID).First(&topUp).Error; err != nil {
+		return nil
+	}
+	return topUp
+}
+
 func UpdatePendingTopUpStatus(tradeNo string, expectedPaymentMethod string, targetStatus string) error {
 	if tradeNo == "" {
 		return errors.New("未提供支付单号")
@@ -93,6 +103,68 @@ func UpdatePendingTopUpStatus(tradeNo string, expectedPaymentMethod string, targ
 		topUp.Status = targetStatus
 		return tx.Save(topUp).Error
 	})
+}
+
+func CompletePendingTopUpWithQuota(tradeNo string, expectedPaymentMethod string, quotaToAdd int) (*TopUp, bool, error) {
+	if tradeNo == "" {
+		return nil, false, errors.New("missing trade no")
+	}
+	if quotaToAdd <= 0 {
+		return nil, false, errors.New("invalid quota")
+	}
+
+	refCol := "`trade_no`"
+	if common.UsingPostgreSQL {
+		refCol = `"trade_no"`
+	}
+
+	topUp := &TopUp{}
+	completedNow := false
+
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Set("gorm:query_option", "FOR UPDATE").Where(refCol+" = ?", tradeNo).First(topUp).Error; err != nil {
+			return ErrTopUpNotFound
+		}
+		if expectedPaymentMethod != "" && topUp.PaymentMethod != expectedPaymentMethod {
+			return ErrPaymentMethodMismatch
+		}
+		if topUp.Status == common.TopUpStatusSuccess {
+			return nil
+		}
+		if topUp.Status != common.TopUpStatusPending {
+			return ErrTopUpStatusInvalid
+		}
+
+		topUp.CompleteTime = common.GetTimestamp()
+		topUp.Status = common.TopUpStatusSuccess
+		if err := tx.Save(topUp).Error; err != nil {
+			return err
+		}
+
+		updateResult := tx.Model(&User{}).Where("id = ?", topUp.UserId).Update("quota", gorm.Expr("quota + ?", quotaToAdd))
+		if updateResult.Error != nil {
+			return updateResult.Error
+		}
+		if updateResult.RowsAffected != 1 {
+			return gorm.ErrRecordNotFound
+		}
+
+		completedNow = true
+		return nil
+	})
+	if err != nil {
+		return nil, false, err
+	}
+
+	if completedNow {
+		gopool.Go(func() {
+			if err := cacheIncrUserQuota(topUp.UserId, int64(quotaToAdd)); err != nil {
+				common.SysLog("failed to increase user quota: " + err.Error())
+			}
+		})
+	}
+
+	return topUp, completedNow, nil
 }
 
 func Recharge(referenceId string, customerId string, callerIp string) (err error) {

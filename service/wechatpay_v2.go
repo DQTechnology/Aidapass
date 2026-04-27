@@ -19,7 +19,8 @@ import (
 const (
 	weChatV2TradeTypeNative = "NATIVE"
 	weChatV2TimeLayout      = "20060102150405"
-	weChatV2ExpireWindow    = 30 * time.Minute
+	WeChatV2ExpireWindow    = 30 * time.Minute
+	weChatV2ExpireWindow    = WeChatV2ExpireWindow
 )
 
 type WeChatUnifiedOrderInput struct {
@@ -357,14 +358,18 @@ func buildWeChatV2Nonce(nonce string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
+func ResolveWeChatV2ExpireAt(createTime time.Time, expireAt time.Time) time.Time {
+	if !expireAt.IsZero() {
+		return expireAt
+	}
+	if !createTime.IsZero() {
+		return createTime.Add(WeChatV2ExpireWindow)
+	}
+	return time.Now().Add(WeChatV2ExpireWindow)
+}
+
 func resolveWeChatV2ExpireAt(input WeChatUnifiedOrderInput) time.Time {
-	if !input.ExpireAt.IsZero() {
-		return input.ExpireAt
-	}
-	if !input.CreateTime.IsZero() {
-		return input.CreateTime.Add(weChatV2ExpireWindow)
-	}
-	return time.Now().Add(weChatV2ExpireWindow)
+	return ResolveWeChatV2ExpireAt(input.CreateTime, input.ExpireAt)
 }
 
 func formatWeChatV2Time(value time.Time) string {

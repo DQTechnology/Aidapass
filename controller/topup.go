@@ -189,6 +189,14 @@ func getMinTopup() int64 {
 }
 
 func RequestEpay(c *gin.Context) {
+	if setting.GetPaymentProviderMode() == setting.PaymentProviderModeWeChatNativeV2 {
+		RequestWeChatNativeTopUp(c)
+		return
+	}
+	requestLegacyEpay(c)
+}
+
+func requestLegacyEpay(c *gin.Context) {
 	var req EpayRequest
 	err := c.ShouldBindJSON(&req)
 	if err != nil {
