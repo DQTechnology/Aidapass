@@ -40,6 +40,9 @@ Key decisions:
 - Add provider-mode dispatch in the backend so those handlers can call either epay or WeChat Native v2.
 - Return `code_url` for WeChat Native and render the QR code on the frontend.
 - Add WeChat-specific notify routes instead of reusing the existing epay callback routes.
+- Use `product_id = trade_no` for both wallet top-up and subscription purchase.
+- Use a fixed 30-minute QR-code validity window in phase 1.
+- Treat transport-layer unified-order uncertainty as `pending`, not `failed`.
 
 ## Why This Approach
 
@@ -103,6 +106,18 @@ Add two option keys:
 Extend existing option initialization and update wiring in [model/option.go](/D:/Code/Project/new-api/model/option.go:76) and [model/option.go](/D:/Code/Project/new-api/model/option.go:354).
 
 No schema migration is required because options are stored in the existing key/value option store.
+
+### Product and expiry contract
+
+To keep phase 1 small and consistent:
+
+- `product_id` is always equal to the local `trade_no`
+- QR-code validity is fixed at 30 minutes
+- the canonical local expiry timestamp is `create_time + 30 minutes`
+- the unified-order `time_expire` field must be generated from that canonical local expiry timestamp
+- API response `expire_at` and status derivation for `expired` must use the same canonical expiry timestamp
+
+This keeps a single expiry contract without introducing new payment-specific configuration in phase 1.
 
 ## Admin UI Design
 
@@ -221,6 +236,8 @@ Recommended success response in WeChat mode:
 }
 ```
 
+`expire_at` must equal the canonical expiry timestamp used to build unified-order `time_expire`.
+
 ### Subscription payment request
 
 Keep:
@@ -276,6 +293,8 @@ Supported status vocabulary:
 - `expired`
 
 These status endpoints are additive and are required because Native QR payment has no reliable browser-return flow.
+
+`expired` must be derived from the same canonical expiry timestamp used for unified-order `time_expire` and API `expire_at`.
 
 ## Frontend Design
 
@@ -334,18 +353,30 @@ This avoids showing methods such as `alipay` in the wallet or subscription UI wh
    - `nonce_str`
    - `body`
    - `out_trade_no`
+   - `product_id`
    - `total_fee`
    - `spbill_create_ip`
    - `notify_url`
+   - `time_expire`
    - `trade_type=NATIVE`
 5. Sign request with API v2 key.
 6. POST XML to WeChat.
 7. Parse response and extract `code_url`.
 8. Return QR-code payload to the frontend.
 
+Field rules:
+
+- `product_id = trade_no`
+- `time_expire = create_time + 30 minutes`, formatted per WeChat API v2 requirements
+
 ### Subscription purchase
 
 Follow the same pattern, but create `SubscriptionOrder` first and use the subscription notify URL.
+
+Subscription uses the same rules:
+
+- `product_id = trade_no`
+- `time_expire = create_time + 30 minutes`
 
 ## Notify Flow
 
@@ -444,9 +475,10 @@ then the pay request should fail before any upstream call.
 
 If WeChat unified order fails:
 
-- mark the local pending order as `failed`
-- return a stable user-facing error
-- do not leave a newly created order in ambiguous state unless the upstream result is genuinely unknown
+- explicit upstream business failure may mark the local order as `failed`
+- transport-layer uncertainty such as timeout, EOF, connection reset, or ambiguous upstream acceptance must keep the local order as `pending`
+- ambiguous results must return a stable user-facing error that includes the local `trade_no` so the client can continue polling local order status
+- do not collapse unknown upstream outcome into a terminal local failure
 
 ### Notify validation failure
 
@@ -463,11 +495,20 @@ Notify handling must be idempotent:
 - use the existing order lock
 - if the local order is already `success`, respond with XML success
 
+### Transport uncertainty after local order creation
+
+If the local order is already created but unified-order transport fails with an ambiguous outcome:
+
+- keep local status as `pending`
+- return the `trade_no` to the caller
+- allow the caller to continue polling local status
+- let later WeChat notify complete the order if the upstream request was actually accepted
+
 ### Expiry and cancellation
 
 The QR modal should stop polling when `expire_at` is reached.
 
-The local status endpoint may derive `expired` from local order age plus configured or default TTL if the order is still pending.
+The local status endpoint should derive `expired` from the same canonical expiry timestamp defined as `create_time + 30 minutes` if the order is still pending.
 
 ### Notify delay
 
@@ -502,7 +543,6 @@ Expected implementation surface:
 Avoid in this change:
 
 - renaming old epay routes
-- changing database schema for top-up or subscription orders
 - creating a new admin settings page
 
 ## Testing Strategy
@@ -514,6 +554,8 @@ Avoid in this change:
 - XML request and response parsing
 - amount-to-fen conversion
 - provider-mode dispatch
+- `product_id = trade_no` request construction
+- `time_expire` generation from local canonical expiry timestamp
 
 ### Controller tests
 
@@ -522,6 +564,7 @@ Avoid in this change:
 - status endpoint returns pending, success, failed, and expired correctly
 - notify handler rejects invalid signature
 - notify handler is idempotent under repeated callback
+- ambiguous unified-order transport failure keeps local order as `pending`
 
 ### Integration-style tests
 
@@ -535,6 +578,7 @@ Avoid in this change:
 - wallet top-up shows QR code and auto-refreshes after payment
 - subscription purchase shows QR code and refreshes subscription state after payment
 - QR expiry path shows a recoverable retry message
+- unified-order timeout returns a `trade_no` and the later notify can still complete the order
 
 ## Implementation Sequence
 
