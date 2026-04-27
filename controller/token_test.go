@@ -64,21 +64,21 @@ type sqliteColumnInfo struct {
 }
 
 type legacyToken struct {
-	Id                 int            `gorm:"primaryKey"`
-	UserId             int            `gorm:"index"`
-	Key                string         `gorm:"column:key;type:char(48);uniqueIndex"`
-	Status             int            `gorm:"default:1"`
-	Name               string         `gorm:"index"`
-	CreatedTime        int64          `gorm:"bigint"`
-	AccessedTime       int64          `gorm:"bigint"`
-	ExpiredTime        int64          `gorm:"bigint;default:-1"`
-	RemainQuota        int            `gorm:"default:0"`
+	Id                 int    `gorm:"primaryKey"`
+	UserId             int    `gorm:"index"`
+	Key                string `gorm:"column:key;type:char(48);uniqueIndex"`
+	Status             int    `gorm:"default:1"`
+	Name               string `gorm:"index"`
+	CreatedTime        int64  `gorm:"bigint"`
+	AccessedTime       int64  `gorm:"bigint"`
+	ExpiredTime        int64  `gorm:"bigint;default:-1"`
+	RemainQuota        int    `gorm:"default:0"`
 	UnlimitedQuota     bool
 	ModelLimitsEnabled bool
-	ModelLimits        string         `gorm:"type:text"`
-	AllowIps           *string        `gorm:"default:''"`
-	UsedQuota          int            `gorm:"default:0"`
-	Group              string         `gorm:"column:group;default:''"`
+	ModelLimits        string  `gorm:"type:text"`
+	AllowIps           *string `gorm:"default:''"`
+	UsedQuota          int     `gorm:"default:0"`
+	Group              string  `gorm:"column:group;default:''"`
 	CrossGroupRetry    bool
 	DeletedAt          gorm.DeletedAt `gorm:"index"`
 }
@@ -723,5 +723,59 @@ func TestGetTokenPasswordRequiresOwnershipAndReturnsFullPassword(t *testing.T) {
 	}
 	if strings.Contains(unauthorizedRecorder.Body.String(), token.Password) {
 		t.Fatalf("unauthorized password response leaked raw password: %s", unauthorizedRecorder.Body.String())
+	}
+}
+
+func TestGetTokenUsageUsesMiddlewareContextWithoutAuthorizationHeader(t *testing.T) {
+	db := setupTokenControllerTestDB(t)
+	token := &model.Token{
+		UserId:         1,
+		Name:           "usage-token",
+		Key:            "usagecredentialtokenkey",
+		Password:       "np1.usage-password-value",
+		Username:       "nu1_usagecredential",
+		CredentialType: "token-wrap-v1",
+		Status:         common.TokenStatusEnabled,
+		CreatedTime:    1,
+		AccessedTime:   1,
+		ExpiredTime:    -1,
+		RemainQuota:    120,
+		UsedQuota:      30,
+		UnlimitedQuota: false,
+		Group:          "default",
+	}
+	if err := db.Create(token).Error; err != nil {
+		t.Fatalf("failed to create token: %v", err)
+	}
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/usage/token", nil, 1)
+	ctx.Set("token_id", token.Id)
+	ctx.Set("token_key", token.Key)
+	GetTokenUsage(ctx)
+
+	var response struct {
+		Code    bool   `json:"code"`
+		Message string `json:"message"`
+		Data    struct {
+			Name           string `json:"name"`
+			TotalGranted   int    `json:"total_granted"`
+			TotalUsed      int    `json:"total_used"`
+			TotalAvailable int    `json:"total_available"`
+		} `json:"data"`
+	}
+	if err := common.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("failed to decode token usage response: %v", err)
+	}
+	if !response.Code {
+		t.Fatalf("expected token usage request to succeed without Authorization header, got body=%s", recorder.Body.String())
+	}
+	if response.Data.Name != token.Name {
+		t.Fatalf("expected token name %q, got %q", token.Name, response.Data.Name)
+	}
+	if response.Data.TotalUsed != token.UsedQuota {
+		t.Fatalf("expected total used %d, got %d", token.UsedQuota, response.Data.TotalUsed)
+	}
+	if response.Data.TotalAvailable != token.RemainQuota {
+		t.Fatalf("expected total available %d, got %d", token.RemainQuota, response.Data.TotalAvailable)
 	}
 }

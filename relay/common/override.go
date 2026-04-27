@@ -1465,6 +1465,10 @@ func buildRequestHeadersContext(headers map[string]string) map[string]interface{
 	normalizedEntries := lo.FilterMap(entries, func(item lo.Entry[string, string], _ int) (lo.Entry[string, string], bool) {
 		normalized := normalizeHeaderContextKey(item.Key)
 		value := strings.TrimSpace(item.Value)
+		switch normalized {
+		case "authorization", "proxy-authorization":
+			return lo.Entry[string, string]{}, false
+		}
 		if normalized == "" || value == "" {
 			return lo.Entry[string, string]{}, false
 		}

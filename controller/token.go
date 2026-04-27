@@ -148,26 +148,25 @@ func GetTokenStatus(c *gin.Context) {
 }
 
 func GetTokenUsage(c *gin.Context) {
-	authHeader := c.GetHeader("Authorization")
-	if authHeader == "" {
+	tokenID := c.GetInt("token_id")
+	tokenKey := c.GetString("token_key")
+
+	var (
+		token *model.Token
+		err   error
+	)
+	switch {
+	case tokenID != 0:
+		token, err = model.GetTokenById(tokenID)
+	case tokenKey != "":
+		token, err = model.GetTokenByKey(strings.TrimPrefix(tokenKey, "sk-"), false)
+	default:
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"success": false,
-			"message": "No Authorization header",
+			"message": "No token context",
 		})
 		return
 	}
-
-	parts := strings.Split(authHeader, " ")
-	if len(parts) != 2 || strings.ToLower(parts[0]) != "bearer" {
-		c.JSON(http.StatusUnauthorized, gin.H{
-			"success": false,
-			"message": "Invalid Bearer token",
-		})
-		return
-	}
-	tokenKey := parts[1]
-
-	token, err := model.GetTokenByKey(strings.TrimPrefix(tokenKey, "sk-"), false)
 	if err != nil {
 		common.SysError("failed to get token by key: " + err.Error())
 		common.ApiErrorI18n(c, i18n.MsgTokenGetInfoFailed)

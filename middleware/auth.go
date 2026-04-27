@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -207,12 +208,128 @@ func TokenOrUserAuth() func(c *gin.Context) {
 	}
 }
 
+func authorizationHeaderHasScheme(value string, scheme string) bool {
+	if value == "" {
+		return false
+	}
+	prefix := scheme + " "
+	return strings.HasPrefix(value, prefix) || strings.HasPrefix(value, strings.ToLower(prefix))
+}
+
+func requestHasTokenAliasSource(c *gin.Context) bool {
+	if c == nil || c.Request == nil {
+		return false
+	}
+	if c.Request.Header.Get("Sec-WebSocket-Protocol") != "" {
+		return true
+	}
+	if strings.Contains(c.Request.URL.Path, "/v1/messages") || strings.Contains(c.Request.URL.Path, "/v1/models") {
+		if c.Request.Header.Get("x-api-key") != "" {
+			return true
+		}
+	}
+	if strings.HasPrefix(c.Request.URL.Path, "/v1beta/models") ||
+		strings.HasPrefix(c.Request.URL.Path, "/v1beta/openai/models") ||
+		strings.HasPrefix(c.Request.URL.Path, "/v1/models/") {
+		if c.Query("key") != "" || c.Request.Header.Get("x-goog-api-key") != "" {
+			return true
+		}
+	}
+	if c.Request.Header.Get("mj-api-secret") != "" {
+		return true
+	}
+	return false
+}
+
+func extractBasicCredential(authHeader string) (string, string, error) {
+	if !authorizationHeaderHasScheme(authHeader, "Basic") {
+		return "", "", model.ErrTokenInvalid
+	}
+	payload := strings.TrimSpace(authHeader[6:])
+	if payload == "" {
+		return "", "", model.ErrTokenInvalid
+	}
+	raw, err := base64.StdEncoding.DecodeString(payload)
+	if err != nil {
+		return "", "", model.ErrTokenInvalid
+	}
+	username, password, ok := strings.Cut(string(raw), ":")
+	if !ok || username == "" || password == "" {
+		return "", "", model.ErrTokenInvalid
+	}
+	return username, password, nil
+}
+
+func recoverTokenKeyFromBasicAuthorization(authHeader string) (string, error) {
+	username, password, err := extractBasicCredential(authHeader)
+	if err != nil {
+		return "", err
+	}
+	tokenKey, err := common.RecoverTokenFromCredentialV1(username, password)
+	if err != nil {
+		return "", model.ErrTokenInvalid
+	}
+	token, err := model.GetTokenByKey(tokenKey, false)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", model.ErrTokenInvalid
+		}
+		return "", fmt.Errorf("%w: %v", model.ErrDatabase, err)
+	}
+	if token == nil ||
+		token.Username != username ||
+		token.Password != password ||
+		token.CredentialType != common.TokenCredentialTypeV1 {
+		return "", model.ErrTokenInvalid
+	}
+	return token.Key, nil
+}
+
+func normalizeBasicAuthorization(c *gin.Context) error {
+	if c == nil || c.Request == nil {
+		return nil
+	}
+	authValues := c.Request.Header.Values("Authorization")
+	if len(authValues) > 1 {
+		return model.ErrTokenInvalid
+	}
+	authHeader := strings.TrimSpace(c.Request.Header.Get("Authorization"))
+	if authHeader == "" || !authorizationHeaderHasScheme(authHeader, "Basic") {
+		return nil
+	}
+	if requestHasTokenAliasSource(c) {
+		return model.ErrTokenInvalid
+	}
+	tokenKey, err := recoverTokenKeyFromBasicAuthorization(authHeader)
+	if err != nil {
+		return err
+	}
+	c.Request.Header.Set("Authorization", "Bearer "+tokenKey)
+	return nil
+}
+
 // TokenAuthReadOnly 宽松版本的令牌认证中间件，用于只读查询接口。
 // 只验证令牌 key 是否存在，不检查令牌状态、过期时间和额度。
 // 即使令牌已过期、已耗尽或已禁用，也允许访问。
 // 仍然检查用户是否被封禁。
 func TokenAuthReadOnly() func(c *gin.Context) {
 	return func(c *gin.Context) {
+		if err := normalizeBasicAuthorization(c); err != nil {
+			if errors.Is(err, model.ErrDatabase) {
+				common.SysLog("TokenAuthReadOnly normalizeBasicAuthorization database error: " + err.Error())
+				c.JSON(http.StatusInternalServerError, gin.H{
+					"success": false,
+					"message": common.TranslateMessage(c, i18n.MsgDatabaseError),
+				})
+			} else {
+				c.JSON(http.StatusUnauthorized, gin.H{
+					"success": false,
+					"message": common.TranslateMessage(c, i18n.MsgTokenInvalid),
+				})
+			}
+			c.Abort()
+			return
+		}
 		key := c.Request.Header.Get("Authorization")
 		if key == "" {
 			c.JSON(http.StatusUnauthorized, gin.H{
@@ -275,6 +392,17 @@ func TokenAuthReadOnly() func(c *gin.Context) {
 
 func TokenAuth() func(c *gin.Context) {
 	return func(c *gin.Context) {
+		if err := normalizeBasicAuthorization(c); err != nil {
+			if errors.Is(err, model.ErrDatabase) {
+				common.SysLog("TokenAuth normalizeBasicAuthorization database error: " + err.Error())
+				abortWithOpenAiMessage(c, http.StatusInternalServerError,
+					common.TranslateMessage(c, i18n.MsgDatabaseError))
+			} else {
+				abortWithOpenAiMessage(c, http.StatusUnauthorized,
+					common.TranslateMessage(c, i18n.MsgTokenInvalid))
+			}
+			return
+		}
 		// 先检测是否为ws
 		if c.Request.Header.Get("Sec-WebSocket-Protocol") != "" {
 			// Sec-WebSocket-Protocol: realtime, openai-insecure-api-key.sk-xxx, openai-beta.realtime-v1
