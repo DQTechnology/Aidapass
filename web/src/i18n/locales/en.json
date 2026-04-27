@@ -3787,6 +3787,12 @@
     "见上方动态计费详情": "See dynamic pricing details above",
     "含时间条件": "Time rules",
     "含请求条件": "Request rules",
-    "（当前仅支持易支付接口，默认使用上方服务器地址作为回调地址！）": "(Currently only supports Epay interface, the default callback address is the server address above!)"
+    "（当前仅支持易支付接口，默认使用上方服务器地址作为回调地址！）": "(Currently only supports Epay interface, the default callback address is the server address above!)",
+    "支付网关设置": "Payment Gateway Settings",
+    "更新支付网关设置": "Update Payment Gateway Settings",
+    "支付提供方": "Payment Provider",
+    "微信 AppID": "WeChat AppID",
+    "当前支持 Epay 和 WeChat Direct v2。WeChat 模式下，支付地址填写统一下单 URL，商户 ID 填写 mch_id，API 密钥填写 API v2 key，回调地址请在通用设置中配置。": "Currently supports Epay and WeChat Direct v2. In WeChat mode, use the unified order URL for Payment Address, `mch_id` for Merchant ID, and the API v2 key for API Key. Configure the callback address in General Settings.",
+    "请填写微信 AppID": "Please enter WeChat AppID"
   }
 }

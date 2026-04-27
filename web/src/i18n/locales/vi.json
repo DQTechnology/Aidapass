@@ -4176,6 +4176,12 @@
     "默认折叠侧边栏": "Mặc định thu gọn thanh bên",
     "默认测试模型": "Mô hình kiểm tra mặc định",
     "默认用户消息": "Xin chào",
-    "默认补全倍率": "Tỷ lệ hoàn thành mặc định"
+    "默认补全倍率": "Tỷ lệ hoàn thành mặc định",
+    "支付网关设置": "C?i ??t c?ng thanh to?n",
+    "更新支付网关设置": "C?p nh?t c?i ??t c?ng thanh to?n",
+    "支付提供方": "Nh? cung c?p thanh to?n",
+    "微信 AppID": "WeChat AppID",
+    "当前支持 Epay 和 WeChat Direct v2。WeChat 模式下，支付地址填写统一下单 URL，商户 ID 填写 mch_id，API 密钥填写 API v2 key，回调地址请在通用设置中配置。": "Hi?n h? tr? Epay v? WeChat Direct v2. ? ch? ?? WeChat, h?y nh?p URL unified order v?o ??a ch? thanh to?n, `mch_id` v?o Merchant ID v? API v2 key v?o API Key. H?y c?u h?nh ??a ch? callback trong c?i ??t chung.",
+    "请填写微信 AppID": "Vui l?ng nh?p WeChat AppID"
   }
 }

@@ -32,9 +32,11 @@ const PaymentSetting = () => {
   const { t } = useTranslation();
   let [inputs, setInputs] = useState({
     ServerAddress: '',
+    PaymentProviderMode: 'epay',
     PayAddress: '',
     EpayId: '',
     EpayKey: '',
+    WeChatAppID: '',
     Price: 7.3,
     MinTopUp: 1,
     TopupGroupRatio: '',
@@ -170,7 +172,7 @@ const PaymentSetting = () => {
                 hideSectionTitle
               />
             </Tabs.TabPane>
-            <Tabs.TabPane tab={t('易支付设置')} itemKey='epay'>
+            <Tabs.TabPane tab={t('支付网关设置')} itemKey='epay'>
               <SettingsPaymentGateway
                 options={inputs}
                 refresh={onRefresh}
