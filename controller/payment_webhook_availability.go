@@ -86,13 +86,26 @@ func isWaffoPancakeWebhookEnabled() bool {
 }
 
 func isEpayTopUpEnabled() bool {
-	return isEpayWebhookConfigured() && len(operation_setting.PayMethods) > 0
+	switch setting.GetPaymentProviderMode() {
+	case setting.PaymentProviderModeWeChatNativeV2:
+		return false
+	case setting.PaymentProviderModeEpay:
+		return isEpayWebhookConfigured() && len(operation_setting.PayMethods) > 0
+	default:
+		return false
+	}
 }
 
 func isEpayWebhookConfigured() bool {
 	return strings.TrimSpace(operation_setting.PayAddress) != "" &&
 		strings.TrimSpace(operation_setting.EpayId) != "" &&
 		strings.TrimSpace(operation_setting.EpayKey) != ""
+}
+
+func isWechatNativeV2WebhookConfigured() bool {
+	return strings.TrimSpace(setting.WeChatAppID) != "" &&
+		isEpayWebhookConfigured() &&
+		operation_setting.ContainsPayMethod("wxpay")
 }
 
 func isEpayWebhookEnabled() bool {
