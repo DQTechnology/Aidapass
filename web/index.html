@@ -16,7 +16,17 @@
       content="A unified AI model hub for aggregation & distribution. It supports cross-converting various LLMs into OpenAI-compatible, Claude-compatible, or Gemini-compatible formats. A centralized gateway for personal and enterprise model management."
     />
     <meta name="generator" content="new-api" />
-    <title>New API</title>
+    <title></title>
+    <script type="module">
+      import {
+        applyDocumentBranding,
+        getBootstrapDocumentTitle,
+      } from '/src/helpers/branding.js';
+
+      applyDocumentBranding({
+        title: getBootstrapDocumentTitle(),
+      });
+    </script>
     <!--umami-->
     <!--Google Analytics-->
   </head>
