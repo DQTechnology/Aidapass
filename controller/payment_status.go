@@ -71,6 +71,14 @@ func GetSubscriptionPayStatus(c *gin.Context) {
 	}
 
 	status := order.Status
+	if isWeChatNativeSubscriptionOrder(order) && status == common.TopUpStatusPending {
+		status = refreshSubscriptionPayStatusFromWeChat(c.Request.Context(), order)
+		if refreshedOrder := model.GetSubscriptionOrderByTradeNoAndUserID(tradeNo, c.GetInt("id")); refreshedOrder != nil {
+			order = refreshedOrder
+			status = order.Status
+		}
+	}
+
 	expireAt := service.ResolveWeChatV2ExpireAt(time.Unix(order.CreateTime, 0), time.Time{})
 	if isWeChatNativeSubscriptionOrder(order) &&
 		status == common.TopUpStatusPending &&

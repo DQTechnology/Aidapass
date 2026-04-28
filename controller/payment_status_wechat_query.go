@@ -140,6 +140,66 @@ func refreshWalletPayStatusFromWeChat(ctx context.Context, topUp *model.TopUp) s
 	}
 }
 
+func refreshSubscriptionPayStatusFromWeChat(ctx context.Context, order *model.SubscriptionOrder) string {
+	if order == nil {
+		return common.TopUpStatusPending
+	}
+	if !isWeChatNativeSubscriptionOrder(order) || order.Status != common.TopUpStatusPending {
+		return order.Status
+	}
+
+	now := model.GetDBTimestamp()
+	expireAt := service.ResolveWeChatV2ExpireAt(time.Unix(order.CreateTime, 0), time.Time{})
+	if expireAt.Unix() <= now {
+		return common.TopUpStatusPending
+	}
+
+	claimedOrder, claimed, err := model.ClaimSubscriptionOrderProviderQueryWindow(
+		order.TradeNo,
+		order.UserId,
+		now,
+		weChatOrderQueryInitialDelaySeconds,
+		weChatOrderQueryCooldownSeconds,
+	)
+	if err != nil || !claimed {
+		return common.TopUpStatusPending
+	}
+	order = claimedOrder
+
+	response, err := queryWeChatOrderForStatus(ctx, weChatOrderQueryContext{
+		TradeNo:          order.TradeNo,
+		AppID:            setting.WeChatAppID,
+		MerchantID:       operation_setting.EpayId,
+		SignKey:          operation_setting.EpayKey,
+		ExpectedTotalFee: calculateSubscriptionTotalFee(order.Money),
+	})
+	if err != nil || response == nil {
+		return common.TopUpStatusPending
+	}
+	if !strings.EqualFold(strings.TrimSpace(response.ReturnCode), "SUCCESS") ||
+		!strings.EqualFold(strings.TrimSpace(response.ResultCode), "SUCCESS") {
+		return common.TopUpStatusPending
+	}
+	if tradeNo := strings.TrimSpace(response.TradeNo); tradeNo != "" && tradeNo != order.TradeNo {
+		return common.TopUpStatusPending
+	}
+	if appID := strings.TrimSpace(response.AppID); appID != "" && appID != strings.TrimSpace(setting.WeChatAppID) {
+		return common.TopUpStatusPending
+	}
+	if merchantID := strings.TrimSpace(response.MerchantID); merchantID != "" && merchantID != strings.TrimSpace(operation_setting.EpayId) {
+		return common.TopUpStatusPending
+	}
+
+	switch service.MapWeChatTradeStateToLocalAction(response.TradeState) {
+	case service.WeChatOrderQueryActionSuccess:
+		return reconcileSuccessfulWeChatSubscriptionOrder(ctx, order.TradeNo, response.TotalFee, response.TradeState)
+	case service.WeChatOrderQueryActionFailed:
+		return reconcileFailedWeChatSubscriptionOrder(order.TradeNo)
+	default:
+		return common.TopUpStatusPending
+	}
+}
+
 func reconcileSuccessfulWeChatWalletTopUp(ctx context.Context, tradeNo string, totalFee int64) string {
 	LockOrder(tradeNo)
 	defer UnlockOrder(tradeNo)
@@ -179,6 +239,42 @@ func reconcileSuccessfulWeChatWalletTopUp(ctx context.Context, tradeNo string, t
 	return common.TopUpStatusSuccess
 }
 
+func reconcileSuccessfulWeChatSubscriptionOrder(ctx context.Context, tradeNo string, totalFee int64, tradeState string) string {
+	LockOrder(tradeNo)
+	defer UnlockOrder(tradeNo)
+
+	order := model.GetSubscriptionOrderByTradeNo(tradeNo)
+	if order == nil {
+		return common.TopUpStatusPending
+	}
+	if order.Status == common.TopUpStatusSuccess {
+		return common.TopUpStatusSuccess
+	}
+	if order.Status != common.TopUpStatusPending || !isWeChatNativeSubscriptionOrder(order) || order.PaymentMethod != model.PaymentMethodWxpay {
+		return order.Status
+	}
+
+	expectedTotalFee := calculateSubscriptionTotalFee(order.Money)
+	if totalFee != expectedTotalFee {
+		logger.LogError(ctx, fmt.Sprintf("wechat subscription status query amount mismatch trade_no=%s expected_total_fee=%d actual_total_fee=%d", order.TradeNo, expectedTotalFee, totalFee))
+		return common.TopUpStatusPending
+	}
+
+	providerPayload := common.GetJsonString(map[string]any{
+		"provider":        setting.PaymentProviderModeWeChatNativeV2,
+		"completed_via":   "wechat_order_query",
+		"query_confirmed": true,
+		"trade_state":     strings.ToUpper(strings.TrimSpace(tradeState)),
+		"trade_no":        order.TradeNo,
+		"total_fee":       totalFee,
+	})
+	if err := model.CompleteSubscriptionOrder(order.TradeNo, providerPayload, model.PaymentMethodWxpay); err != nil {
+		logger.LogError(ctx, fmt.Sprintf("wechat subscription status query reconcile failed trade_no=%s user_id=%d plan_id=%d error=%q", order.TradeNo, order.UserId, order.PlanId, err.Error()))
+		return currentSubscriptionOrderStatus(order.TradeNo)
+	}
+	return common.TopUpStatusSuccess
+}
+
 func reconcileFailedWeChatWalletTopUp(tradeNo string) string {
 	LockOrder(tradeNo)
 	defer UnlockOrder(tradeNo)
@@ -200,10 +296,39 @@ func reconcileFailedWeChatWalletTopUp(tradeNo string) string {
 	return common.TopUpStatusFailed
 }
 
+func reconcileFailedWeChatSubscriptionOrder(tradeNo string) string {
+	LockOrder(tradeNo)
+	defer UnlockOrder(tradeNo)
+
+	order := model.GetSubscriptionOrderByTradeNo(tradeNo)
+	if order == nil {
+		return common.TopUpStatusPending
+	}
+	if order.Status == common.TopUpStatusSuccess {
+		return common.TopUpStatusSuccess
+	}
+	if order.Status != common.TopUpStatusPending || !isWeChatNativeSubscriptionOrder(order) || order.PaymentMethod != model.PaymentMethodWxpay {
+		return order.Status
+	}
+
+	if err := model.UpdatePendingSubscriptionOrderStatus(order.TradeNo, model.PaymentMethodWxpay, common.TopUpStatusFailed); err != nil {
+		return currentSubscriptionOrderStatus(order.TradeNo)
+	}
+	return common.TopUpStatusFailed
+}
+
 func currentWalletTopUpStatus(tradeNo string) string {
 	topUp := model.GetTopUpByTradeNo(tradeNo)
 	if topUp == nil {
 		return common.TopUpStatusPending
 	}
 	return topUp.Status
+}
+
+func currentSubscriptionOrderStatus(tradeNo string) string {
+	order := model.GetSubscriptionOrderByTradeNo(tradeNo)
+	if order == nil {
+		return common.TopUpStatusPending
+	}
+	return order.Status
 }

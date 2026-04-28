@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -607,6 +609,270 @@ func TestGetSubscriptionPayStatusExpiresFromCreateTime(t *testing.T) {
 	require.Equal(t, model.PaymentMethodWxpay, payload.PaymentMethod)
 }
 
+func TestGetSubscriptionPayStatus_DoesNotQueryWechatBeforeInitialDelay(t *testing.T) {
+	setupSubscriptionWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 55)
+	plan := seedSubscriptionWechatPlan(t, 432, 3.21)
+
+	originalWeChatQueryFn := queryWeChatOrderForStatus
+	t.Cleanup(func() {
+		queryWeChatOrderForStatus = originalWeChatQueryFn
+	})
+
+	now := model.GetDBTimestamp()
+	order := &model.SubscriptionOrder{
+		UserId:          55,
+		PlanId:          plan.Id,
+		Money:           plan.PriceAmount,
+		TradeNo:         "sub-query-delay",
+		PaymentMethod:   model.PaymentMethodWxpay,
+		CreateTime:      now - (weChatOrderQueryInitialDelaySeconds - 3),
+		Status:          common.TopUpStatusPending,
+		ProviderPayload: `{"provider":"wechat_native_v2","checkout_issued":true}`,
+	}
+	require.NoError(t, order.Insert())
+
+	queryCount := 0
+	queryWeChatOrderForStatus = func(_ context.Context, q weChatOrderQueryContext) (*service.WeChatOrderQueryResponse, error) {
+		queryCount++
+		require.Equal(t, order.TradeNo, q.TradeNo)
+		return &service.WeChatOrderQueryResponse{
+			ReturnCode: "SUCCESS",
+			ResultCode: "SUCCESS",
+			TradeState: "SUCCESS",
+			TotalFee:   calculateSubscriptionTotalFee(order.Money),
+			TradeNo:    order.TradeNo,
+		}, nil
+	}
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/subscription/pay/status?trade_no="+order.TradeNo, nil, 55)
+
+	GetSubscriptionPayStatus(ctx)
+
+	response := decodeAPIResponse(t, recorder)
+	require.True(t, response.Success)
+
+	var payload subscriptionWeChatPayResponse
+	require.NoError(t, common.Unmarshal(response.Data, &payload))
+	require.Equal(t, common.TopUpStatusPending, payload.Status)
+	require.Equal(t, 0, queryCount)
+
+	stored := model.GetSubscriptionOrderByTradeNo(order.TradeNo)
+	require.NotNil(t, stored)
+	require.Equal(t, common.TopUpStatusPending, stored.Status)
+	require.Equal(t, int64(0), stored.ProviderQueryTime)
+}
+
+func TestGetSubscriptionPayStatus_QueriesWechatAfterInitialDelayAndCompletesOrder(t *testing.T) {
+	setupSubscriptionWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 56)
+	plan := seedSubscriptionWechatPlan(t, 433, 9.99)
+
+	originalWeChatAppID := setting.WeChatAppID
+	originalEpayID := operation_setting.EpayId
+	originalEpayKey := operation_setting.EpayKey
+	originalWeChatQueryFn := queryWeChatOrderForStatus
+	t.Cleanup(func() {
+		setting.WeChatAppID = originalWeChatAppID
+		operation_setting.EpayId = originalEpayID
+		operation_setting.EpayKey = originalEpayKey
+		queryWeChatOrderForStatus = originalWeChatQueryFn
+	})
+
+	setting.WeChatAppID = "wx-sub-appid"
+	operation_setting.EpayId = "wx-sub-merchant"
+	operation_setting.EpayKey = "wx-sub-key"
+
+	now := model.GetDBTimestamp()
+	order := &model.SubscriptionOrder{
+		UserId:          56,
+		PlanId:          plan.Id,
+		Money:           plan.PriceAmount,
+		TradeNo:         "sub-query-success",
+		PaymentMethod:   model.PaymentMethodWxpay,
+		CreateTime:      now - (weChatOrderQueryInitialDelaySeconds + 1),
+		Status:          common.TopUpStatusPending,
+		ProviderPayload: `{"provider":"wechat_native_v2","checkout_issued":true}`,
+	}
+	require.NoError(t, order.Insert())
+
+	queryCount := 0
+	queryWeChatOrderForStatus = func(_ context.Context, q weChatOrderQueryContext) (*service.WeChatOrderQueryResponse, error) {
+		queryCount++
+		require.Equal(t, order.TradeNo, q.TradeNo)
+		require.Equal(t, setting.WeChatAppID, q.AppID)
+		require.Equal(t, operation_setting.EpayId, q.MerchantID)
+		require.Equal(t, operation_setting.EpayKey, q.SignKey)
+		require.Equal(t, calculateSubscriptionTotalFee(order.Money), q.ExpectedTotalFee)
+		return &service.WeChatOrderQueryResponse{
+			ReturnCode: "SUCCESS",
+			ResultCode: "SUCCESS",
+			AppID:      setting.WeChatAppID,
+			MerchantID: operation_setting.EpayId,
+			TradeState: "SUCCESS",
+			TotalFee:   calculateSubscriptionTotalFee(order.Money),
+			TradeNo:    order.TradeNo,
+		}, nil
+	}
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/subscription/pay/status?trade_no="+order.TradeNo, nil, 56)
+
+	GetSubscriptionPayStatus(ctx)
+
+	response := decodeAPIResponse(t, recorder)
+	require.True(t, response.Success)
+
+	var payload subscriptionWeChatPayResponse
+	require.NoError(t, common.Unmarshal(response.Data, &payload))
+	require.Equal(t, common.TopUpStatusSuccess, payload.Status)
+	require.Equal(t, 1, queryCount)
+
+	stored := model.GetSubscriptionOrderByTradeNo(order.TradeNo)
+	require.NotNil(t, stored)
+	require.Equal(t, common.TopUpStatusSuccess, stored.Status)
+	require.NotZero(t, stored.CompleteTime)
+	require.NotZero(t, stored.ProviderQueryTime)
+
+	var count int64
+	require.NoError(t, model.DB.Model(&model.UserSubscription{}).Where("user_id = ? AND plan_id = ?", 56, plan.Id).Count(&count).Error)
+	require.Equal(t, int64(1), count)
+}
+
+func TestGetSubscriptionPayStatus_MapsClosedOrderToFailed(t *testing.T) {
+	setupSubscriptionWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 57)
+	plan := seedSubscriptionWechatPlan(t, 434, 6.66)
+
+	originalWeChatQueryFn := queryWeChatOrderForStatus
+	t.Cleanup(func() {
+		queryWeChatOrderForStatus = originalWeChatQueryFn
+	})
+
+	now := model.GetDBTimestamp()
+	order := &model.SubscriptionOrder{
+		UserId:          57,
+		PlanId:          plan.Id,
+		Money:           plan.PriceAmount,
+		TradeNo:         "sub-query-closed",
+		PaymentMethod:   model.PaymentMethodWxpay,
+		CreateTime:      now - (weChatOrderQueryInitialDelaySeconds + 1),
+		Status:          common.TopUpStatusPending,
+		ProviderPayload: `{"provider":"wechat_native_v2","checkout_issued":true}`,
+	}
+	require.NoError(t, order.Insert())
+
+	queryCount := 0
+	queryWeChatOrderForStatus = func(_ context.Context, q weChatOrderQueryContext) (*service.WeChatOrderQueryResponse, error) {
+		queryCount++
+		require.Equal(t, order.TradeNo, q.TradeNo)
+		return &service.WeChatOrderQueryResponse{
+			ReturnCode: "SUCCESS",
+			ResultCode: "SUCCESS",
+			TradeState: "CLOSED",
+			TotalFee:   calculateSubscriptionTotalFee(order.Money),
+			TradeNo:    order.TradeNo,
+		}, nil
+	}
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/subscription/pay/status?trade_no="+order.TradeNo, nil, 57)
+
+	GetSubscriptionPayStatus(ctx)
+
+	response := decodeAPIResponse(t, recorder)
+	require.True(t, response.Success)
+
+	var payload subscriptionWeChatPayResponse
+	require.NoError(t, common.Unmarshal(response.Data, &payload))
+	require.Equal(t, common.TopUpStatusFailed, payload.Status)
+	require.Equal(t, 1, queryCount)
+
+	stored := model.GetSubscriptionOrderByTradeNo(order.TradeNo)
+	require.NotNil(t, stored)
+	require.Equal(t, common.TopUpStatusFailed, stored.Status)
+	require.NotZero(t, stored.CompleteTime)
+
+	var count int64
+	require.NoError(t, model.DB.Model(&model.UserSubscription{}).Where("user_id = ? AND plan_id = ?", 57, plan.Id).Count(&count).Error)
+	require.Equal(t, int64(0), count)
+}
+
+func TestGetSubscriptionPayStatus_NotifyAfterQueryDoesNotDoubleComplete(t *testing.T) {
+	setupSubscriptionWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 58)
+	plan := seedSubscriptionWechatPlan(t, 435, 8.88)
+
+	originalWeChatAppID := setting.WeChatAppID
+	originalEpayID := operation_setting.EpayId
+	originalEpayKey := operation_setting.EpayKey
+	originalWeChatQueryFn := queryWeChatOrderForStatus
+	t.Cleanup(func() {
+		setting.WeChatAppID = originalWeChatAppID
+		operation_setting.EpayId = originalEpayID
+		operation_setting.EpayKey = originalEpayKey
+		queryWeChatOrderForStatus = originalWeChatQueryFn
+	})
+
+	setting.WeChatAppID = "wx-sub-appid"
+	operation_setting.EpayId = "wx-sub-merchant"
+	operation_setting.EpayKey = "wx-sub-key"
+
+	now := model.GetDBTimestamp()
+	order := &model.SubscriptionOrder{
+		UserId:          58,
+		PlanId:          plan.Id,
+		Money:           plan.PriceAmount,
+		TradeNo:         "sub-query-then-notify",
+		PaymentMethod:   model.PaymentMethodWxpay,
+		CreateTime:      now - (weChatOrderQueryInitialDelaySeconds + 1),
+		Status:          common.TopUpStatusPending,
+		ProviderPayload: `{"provider":"wechat_native_v2","checkout_issued":true}`,
+	}
+	require.NoError(t, order.Insert())
+
+	queryCount := 0
+	queryWeChatOrderForStatus = func(_ context.Context, q weChatOrderQueryContext) (*service.WeChatOrderQueryResponse, error) {
+		queryCount++
+		require.Equal(t, order.TradeNo, q.TradeNo)
+		return &service.WeChatOrderQueryResponse{
+			ReturnCode: "SUCCESS",
+			ResultCode: "SUCCESS",
+			AppID:      setting.WeChatAppID,
+			MerchantID: operation_setting.EpayId,
+			TradeState: "SUCCESS",
+			TotalFee:   calculateSubscriptionTotalFee(order.Money),
+			TradeNo:    order.TradeNo,
+		}, nil
+	}
+
+	statusCtx, statusRecorder := newAuthenticatedContext(t, http.MethodGet, "/api/subscription/pay/status?trade_no="+order.TradeNo, nil, 58)
+	GetSubscriptionPayStatus(statusCtx)
+
+	statusResponse := decodeAPIResponse(t, statusRecorder)
+	require.True(t, statusResponse.Success)
+
+	var statusPayload subscriptionWeChatPayResponse
+	require.NoError(t, common.Unmarshal(statusResponse.Data, &statusPayload))
+	require.Equal(t, common.TopUpStatusSuccess, statusPayload.Status)
+	require.Equal(t, 1, queryCount)
+
+	notifyPayload := buildSubscriptionWeChatNotifyXML(t, order, setting.WeChatAppID, operation_setting.EpayId, operation_setting.EpayKey)
+	notifyRecorder := httptest.NewRecorder()
+	notifyCtx, _ := gin.CreateTestContext(notifyRecorder)
+	notifyCtx.Request = httptest.NewRequest(http.MethodPost, "/api/subscription/wechat/notify", strings.NewReader(string(notifyPayload)))
+
+	SubscriptionWeChatNotify(notifyCtx)
+
+	require.Contains(t, notifyRecorder.Body.String(), "<return_code>SUCCESS</return_code>")
+
+	stored := model.GetSubscriptionOrderByTradeNo(order.TradeNo)
+	require.NotNil(t, stored)
+	require.Equal(t, common.TopUpStatusSuccess, stored.Status)
+
+	var count int64
+	require.NoError(t, model.DB.Model(&model.UserSubscription{}).Where("user_id = ? AND plan_id = ?", 58, plan.Id).Count(&count).Error)
+	require.Equal(t, int64(1), count)
+}
+
 func TestGetSubscriptionPayStatusKeepsTransportUnknownPendingBeforeExpiryWithoutCheckoutIssued(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
 	seedTopUpWechatControllerUser(t, 53)
@@ -724,6 +990,184 @@ func TestGetSubscriptionPayStatusDoesNotExpireLegacyEpayWxpayOrders(t *testing.T
 	require.Equal(t, "sub-legacy-wxpay-pending-trade", payload.TradeNo)
 	require.Equal(t, common.TopUpStatusPending, payload.Status)
 	require.Equal(t, model.PaymentMethodWxpay, payload.PaymentMethod)
+}
+
+func TestGetWalletPayStatus_QueryAfterNotifyDoesNotDoubleComplete(t *testing.T) {
+	setupTopUpWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 29)
+
+	originalWeChatAppID := setting.WeChatAppID
+	originalEpayID := operation_setting.EpayId
+	originalEpayKey := operation_setting.EpayKey
+	originalWeChatQueryFn := queryWeChatOrderForStatus
+	t.Cleanup(func() {
+		setting.WeChatAppID = originalWeChatAppID
+		operation_setting.EpayId = originalEpayID
+		operation_setting.EpayKey = originalEpayKey
+		queryWeChatOrderForStatus = originalWeChatQueryFn
+	})
+
+	setting.WeChatAppID = "wx-test-appid"
+	operation_setting.EpayId = "wx-merchant-id"
+	operation_setting.EpayKey = "wx-api-key"
+
+	now := model.GetDBTimestamp()
+	topUp := &model.TopUp{
+		UserId:          29,
+		Amount:          2,
+		Money:           1.25,
+		TradeNo:         "WXUSR29NOnotify-then-query",
+		PaymentMethod:   model.PaymentMethodWxpay,
+		CreateTime:      now - (weChatOrderQueryInitialDelaySeconds + 1),
+		Status:          common.TopUpStatusPending,
+		ProviderPayload: `{"provider":"wechat_native_v2"}`,
+	}
+	require.NoError(t, topUp.Insert())
+
+	notifyPayload := buildWeChatTopUpNotifyXML(t, topUp, setting.WeChatAppID, operation_setting.EpayId, operation_setting.EpayKey)
+	notifyRecorder := httptest.NewRecorder()
+	notifyCtx, _ := gin.CreateTestContext(notifyRecorder)
+	notifyCtx.Request = httptest.NewRequest(http.MethodPost, "/api/user/wechat/notify", strings.NewReader(string(notifyPayload)))
+
+	WeChatTopUpNotify(notifyCtx)
+
+	require.Contains(t, notifyRecorder.Body.String(), "<return_code>SUCCESS</return_code>")
+
+	queryCount := 0
+	queryWeChatOrderForStatus = func(_ context.Context, q weChatOrderQueryContext) (*service.WeChatOrderQueryResponse, error) {
+		queryCount++
+		require.Equal(t, topUp.TradeNo, q.TradeNo)
+		return &service.WeChatOrderQueryResponse{
+			ReturnCode: "SUCCESS",
+			ResultCode: "SUCCESS",
+			AppID:      setting.WeChatAppID,
+			MerchantID: operation_setting.EpayId,
+			TradeState: "SUCCESS",
+			TotalFee:   calculateTopUpTotalFee(topUp.Money),
+			TradeNo:    topUp.TradeNo,
+		}, nil
+	}
+
+	statusCtx, statusRecorder := newAuthenticatedContext(t, http.MethodGet, "/api/user/pay/status?trade_no="+topUp.TradeNo, nil, 29)
+	GetWalletPayStatus(statusCtx)
+
+	statusResponse := decodeAPIResponse(t, statusRecorder)
+	require.True(t, statusResponse.Success)
+
+	var statusPayload walletWeChatPayResponse
+	require.NoError(t, common.Unmarshal(statusResponse.Data, &statusPayload))
+	require.Equal(t, common.TopUpStatusSuccess, statusPayload.Status)
+	require.Equal(t, 0, queryCount)
+
+	user, err := model.GetUserById(29, false)
+	require.NoError(t, err)
+	require.Equal(t, calculateTopUpQuota(topUp.Amount), user.Quota)
+}
+
+func TestGetWalletPayStatus_ConcurrentQueriesOnlyOneUpstreamQueryRuns(t *testing.T) {
+	setupTopUpWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 30)
+
+	originalWeChatAppID := setting.WeChatAppID
+	originalEpayID := operation_setting.EpayId
+	originalEpayKey := operation_setting.EpayKey
+	originalWeChatQueryFn := queryWeChatOrderForStatus
+	t.Cleanup(func() {
+		setting.WeChatAppID = originalWeChatAppID
+		operation_setting.EpayId = originalEpayID
+		operation_setting.EpayKey = originalEpayKey
+		queryWeChatOrderForStatus = originalWeChatQueryFn
+	})
+
+	setting.WeChatAppID = "wx-test-appid"
+	operation_setting.EpayId = "wx-merchant-id"
+	operation_setting.EpayKey = "wx-api-key"
+
+	now := model.GetDBTimestamp()
+	topUp := &model.TopUp{
+		UserId:          30,
+		Amount:          2,
+		Money:           1.50,
+		TradeNo:         "WXUSR30NOconcurrent-query",
+		PaymentMethod:   model.PaymentMethodWxpay,
+		CreateTime:      now - (weChatOrderQueryInitialDelaySeconds + 1),
+		Status:          common.TopUpStatusPending,
+		ProviderPayload: `{"provider":"wechat_native_v2"}`,
+	}
+	require.NoError(t, topUp.Insert())
+
+	const requestCount = 2
+
+	var queryCount atomic.Int32
+	var observedQueriesMu sync.Mutex
+	observedQueries := make([]weChatOrderQueryContext, 0, requestCount)
+	queryWeChatOrderForStatus = func(_ context.Context, q weChatOrderQueryContext) (*service.WeChatOrderQueryResponse, error) {
+		queryCount.Add(1)
+		observedQueriesMu.Lock()
+		observedQueries = append(observedQueries, q)
+		observedQueriesMu.Unlock()
+		time.Sleep(50 * time.Millisecond)
+		return &service.WeChatOrderQueryResponse{
+			ReturnCode: "SUCCESS",
+			ResultCode: "SUCCESS",
+			AppID:      setting.WeChatAppID,
+			MerchantID: operation_setting.EpayId,
+			TradeState: "SUCCESS",
+			TotalFee:   calculateTopUpTotalFee(topUp.Money),
+			TradeNo:    topUp.TradeNo,
+		}, nil
+	}
+
+	type concurrentWalletStatusRequest struct {
+		ctx      *gin.Context
+		recorder *httptest.ResponseRecorder
+	}
+	requests := make([]concurrentWalletStatusRequest, requestCount)
+	for i := 0; i < requestCount; i++ {
+		ctx, recorder := newAuthenticatedContext(t, http.MethodGet, "/api/user/pay/status?trade_no="+topUp.TradeNo, nil, 30)
+		requests[i] = concurrentWalletStatusRequest{
+			ctx:      ctx,
+			recorder: recorder,
+		}
+	}
+
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	wg.Add(requestCount)
+	for i := 0; i < requestCount; i++ {
+		go func(req concurrentWalletStatusRequest) {
+			defer wg.Done()
+			<-start
+			GetWalletPayStatus(req.ctx)
+		}(requests[i])
+	}
+	close(start)
+	wg.Wait()
+
+	for _, req := range requests {
+		response := decodeAPIResponse(t, req.recorder)
+		require.True(t, response.Success)
+
+		var payload walletWeChatPayResponse
+		require.NoError(t, common.Unmarshal(response.Data, &payload))
+		require.Contains(t, []string{common.TopUpStatusPending, common.TopUpStatusSuccess}, payload.Status)
+	}
+
+	require.Equal(t, int32(1), queryCount.Load())
+	require.Len(t, observedQueries, 1)
+	require.Equal(t, topUp.TradeNo, observedQueries[0].TradeNo)
+	require.Equal(t, setting.WeChatAppID, observedQueries[0].AppID)
+	require.Equal(t, operation_setting.EpayId, observedQueries[0].MerchantID)
+	require.Equal(t, operation_setting.EpayKey, observedQueries[0].SignKey)
+	require.Equal(t, calculateTopUpTotalFee(topUp.Money), observedQueries[0].ExpectedTotalFee)
+
+	stored := model.GetTopUpByTradeNo(topUp.TradeNo)
+	require.NotNil(t, stored)
+	require.Equal(t, common.TopUpStatusSuccess, stored.Status)
+
+	user, err := model.GetUserById(30, false)
+	require.NoError(t, err)
+	require.Equal(t, calculateTopUpQuota(topUp.Amount), user.Quota)
 }
 
 func TestGetSubscriptionPayStatusIsUserScoped(t *testing.T) {
