@@ -34,6 +34,14 @@ func GetWalletPayStatus(c *gin.Context) {
 	}
 
 	status := topUp.Status
+	if isNativeWeChatWalletTopUp(topUp) && status == common.TopUpStatusPending {
+		status = refreshWalletPayStatusFromWeChat(c.Request.Context(), topUp)
+		if refreshedTopUp := model.GetTopUpByTradeNoAndUserID(tradeNo, c.GetInt("id")); refreshedTopUp != nil {
+			topUp = refreshedTopUp
+			status = topUp.Status
+		}
+	}
+
 	expireAt := service.ResolveWeChatV2ExpireAt(time.Unix(topUp.CreateTime, 0), time.Time{})
 	if isNativeWeChatWalletTopUp(topUp) &&
 		status == common.TopUpStatusPending &&
