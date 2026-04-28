@@ -211,7 +211,8 @@ type SubscriptionOrder struct {
 	CreateTime    int64  `json:"create_time"`
 	CompleteTime  int64  `json:"complete_time"`
 
-	ProviderPayload string `json:"provider_payload" gorm:"type:text"`
+	ProviderQueryTime int64  `json:"provider_query_time" gorm:"type:bigint;not null;default:0"`
+	ProviderPayload   string `json:"provider_payload" gorm:"type:text"`
 }
 
 func (o *SubscriptionOrder) Insert() error {
