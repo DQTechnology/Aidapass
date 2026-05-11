@@ -21,6 +21,7 @@ export const defaultHeaderNavModules = {
   home: true,
   console: true,
   agents: true,
+  configGuide: true,
   pricing: {
     enabled: true,
     requireAuth: false,

@@ -3662,6 +3662,23 @@
     "管理员暂未设置任何智能体广场内容": "L’administrateur n’a pas encore défini de contenu pour la place des agents",
     "加载智能体广场内容失败...": "Échec du chargement du contenu de la place des agents...",
     "在此输入智能体广场内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Saisissez ici le contenu de la place des agents. Markdown et HTML sont pris en charge. Vous pouvez aussi saisir du HTML iframe pour intégrer une page externe",
-    "展示管理员配置的智能体广场内容": "Afficher le contenu de la place des agents configuré par l’administrateur"
+    "展示管理员配置的智能体广场内容": "Afficher le contenu de la place des agents configuré par l’administrateur",
+    "智能体下载": "Telechargement d'agents",
+    "智能体下载内容": "Contenu du telechargement d'agents",
+    "智能体下载内容更新失败": "Echec de la mise a jour du contenu du telechargement d'agents",
+    "智能体下载内容已更新": "Contenu du telechargement d'agents mis a jour",
+    "设置智能体下载内容": "Definir le contenu du telechargement d'agents",
+    "管理员暂未设置任何智能体下载内容": "L'administrateur n'a pas encore defini de contenu de telechargement d'agents",
+    "加载智能体下载内容失败...": "Echec du chargement du contenu de telechargement d'agents...",
+    "在此输入智能体下载内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Saisissez ici le contenu du telechargement d'agents. Markdown et HTML sont pris en charge. Vous pouvez aussi saisir du HTML iframe pour integrer une page externe",
+    "展示管理员配置的智能体下载内容": "Afficher le contenu du telechargement d'agents configure par l'administrateur",
+    "配置说明内容": "Contenu des instructions de configuration",
+    "配置说明内容更新失败": "Echec de la mise a jour du contenu des instructions de configuration",
+    "配置说明内容已更新": "Contenu des instructions de configuration mis a jour",
+    "设置配置说明内容": "Definir le contenu des instructions de configuration",
+    "管理员暂未设置任何配置说明内容": "L'administrateur n'a pas encore defini de contenu d'instructions de configuration",
+    "加载配置说明内容失败...": "Echec du chargement du contenu des instructions de configuration...",
+    "在此输入配置说明内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Saisissez ici le contenu des instructions de configuration. Markdown et HTML sont pris en charge. Vous pouvez aussi saisir du HTML iframe pour integrer une page externe",
+    "展示管理员配置的配置说明内容": "Afficher le contenu des instructions de configuration configure par l'administrateur"
   }
 }

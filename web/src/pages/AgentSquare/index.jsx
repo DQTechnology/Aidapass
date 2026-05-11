@@ -50,7 +50,7 @@ const AgentSquare = () => {
         api: API,
         endpoint: '/api/agent_square_content',
         cacheKey: CACHE_KEY,
-        failureContent: t('加载智能体广场内容失败...'),
+        failureContent: t('加载智能体下载内容失败...'),
         onFailure: showError,
       });
       setRenderContent(nextRenderContent);
@@ -73,7 +73,7 @@ const AgentSquare = () => {
           darkModeImage={
             <IllustrationConstructionDark style={{ width: 150, height: 150 }} />
           }
-          description={t('管理员暂未设置任何智能体广场内容')}
+          description={t('管理员暂未设置任何智能体下载内容')}
           style={{ padding: '24px' }}
         />
       </div>

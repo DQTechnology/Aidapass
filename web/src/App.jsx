@@ -58,6 +58,7 @@ import SetupCheck from './components/layout/SetupCheck';
 const Home = lazy(() => import('./pages/Home'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const AgentSquare = lazy(() => import('./pages/AgentSquare'));
+const ConfigGuide = lazy(() => import('./pages/ConfigGuide'));
 const About = lazy(() => import('./pages/About'));
 const UserAgreement = lazy(() => import('./pages/UserAgreement'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
@@ -93,6 +94,14 @@ function App() {
           element={
             <Suspense fallback={<Loading></Loading>} key={location.pathname}>
               <AgentSquare />
+            </Suspense>
+          }
+        />
+        <Route
+          path='/config-guide'
+          element={
+            <Suspense fallback={<Loading></Loading>} key={location.pathname}>
+              <ConfigGuide />
             </Suspense>
           }
         />
