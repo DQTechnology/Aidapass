@@ -19,7 +19,10 @@ For commercial licensing, please contact support@quantumnous.com
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getCustomPageContentRender } from './customPageContent.js';
+import {
+  fetchCustomPageContentRender,
+  getCustomPageContentRender,
+} from './customPageContent.js';
 
 test('blank custom page content renders as empty state', () => {
   assert.deepEqual(getCustomPageContentRender('  '), {
@@ -43,4 +46,34 @@ test('iframe html custom page content remains html content', () => {
     type: 'html',
     content: iframe,
   });
+});
+
+test('markdown custom page content renders as html', () => {
+  assert.equal(
+    getCustomPageContentRender('# Agent Square').content.trim(),
+    '<h1 id="agent-square">Agent Square</h1>',
+  );
+});
+
+test('rejected custom page content fetch renders failure content', async () => {
+  const storage = new Map();
+  const result = await fetchCustomPageContentRender({
+    api: {
+      get: async () => {
+        throw new Error('network down');
+      },
+    },
+    endpoint: '/api/agent_square_content',
+    cacheKey: 'agent_square_content',
+    storage: {
+      setItem: (key, value) => storage.set(key, value),
+    },
+    failureContent: '加载智能体广场内容失败...',
+  });
+
+  assert.deepEqual(result, {
+    type: 'html',
+    content: '加载智能体广场内容失败...',
+  });
+  assert.equal(storage.has('agent_square_content'), false);
 });

@@ -24,7 +24,12 @@ import {
   IllustrationConstructionDark,
 } from '@douyinfe/semi-illustrations';
 import { useTranslation } from 'react-i18next';
-import { API, getCustomPageContentRender, showError } from '../../helpers';
+import {
+  API,
+  fetchCustomPageContentRender,
+  getCustomPageContentRender,
+  showError,
+} from '../../helpers';
 
 const CACHE_KEY = 'agent_square_content';
 
@@ -40,21 +45,18 @@ const AgentSquare = () => {
     const cachedContent = localStorage.getItem(CACHE_KEY) || '';
     setRenderContent(getCustomPageContentRender(cachedContent));
 
-    const res = await API.get('/api/agent_square_content');
-    const { success, message, data } = res.data;
-    if (success) {
-      const rawContent = data || '';
-      setRenderContent(getCustomPageContentRender(rawContent));
-      localStorage.setItem(CACHE_KEY, rawContent);
-    } else {
-      showError(message);
-      setRenderContent({
-        type: 'html',
-        content: t('加载智能体广场内容失败...'),
+    try {
+      const nextRenderContent = await fetchCustomPageContentRender({
+        api: API,
+        endpoint: '/api/agent_square_content',
+        cacheKey: CACHE_KEY,
+        failureContent: t('加载智能体广场内容失败...'),
+        onFailure: showError,
       });
+      setRenderContent(nextRenderContent);
+    } finally {
+      setLoaded(true);
     }
-
-    setLoaded(true);
   };
 
   useEffect(() => {

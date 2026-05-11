@@ -19,6 +19,11 @@ For commercial licensing, please contact support@quantumnous.com
 
 import { marked } from 'marked';
 
+const getCustomPageFailureRender = (failureContent) => ({
+  type: 'html',
+  content: failureContent,
+});
+
 export const getCustomPageContentRender = (rawContent) => {
   const content = (rawContent || '').trim();
 
@@ -47,4 +52,30 @@ export const getCustomPageContentRender = (rawContent) => {
     type: 'html',
     content: marked.parse(content),
   };
+};
+
+export const fetchCustomPageContentRender = async ({
+  api,
+  endpoint,
+  cacheKey,
+  storage = globalThis.localStorage,
+  failureContent,
+  onFailure,
+}) => {
+  try {
+    const res = await api.get(endpoint);
+    const { success, message, data } = res.data;
+
+    if (success) {
+      const rawContent = data || '';
+      storage?.setItem(cacheKey, rawContent);
+      return getCustomPageContentRender(rawContent);
+    }
+
+    onFailure?.(message);
+  } catch {
+    // The shared API interceptor already reports rejected requests.
+  }
+
+  return getCustomPageFailureRender(failureContent);
 };
