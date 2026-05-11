@@ -46,3 +46,42 @@ func TestGetStatusIncludesTokenCredentialModeFlag(t *testing.T) {
 		t.Fatalf("expected token_username_password_mode_enabled to be true")
 	}
 }
+
+func TestGetAgentSquareContent(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	originalOptionMap := common.OptionMap
+	t.Cleanup(func() {
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap = originalOptionMap
+		common.OptionMapRWMutex.Unlock()
+	})
+
+	common.OptionMapRWMutex.Lock()
+	common.OptionMap = map[string]string{
+		"AgentSquareContent": "<iframe src=\"http://10.86.168.123:3000\"></iframe>",
+	}
+	common.OptionMapRWMutex.Unlock()
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodGet, "/api/agent_square_content", nil)
+
+	GetAgentSquareContent(ctx)
+
+	var response tokenAPIResponse
+	if err := common.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("failed to decode agent square response: %v", err)
+	}
+	if !response.Success {
+		t.Fatalf("expected success response, got message: %s", response.Message)
+	}
+
+	var content string
+	if err := common.Unmarshal(response.Data, &content); err != nil {
+		t.Fatalf("failed to decode agent square content: %v", err)
+	}
+	if content != "<iframe src=\"http://10.86.168.123:3000\"></iframe>" {
+		t.Fatalf("unexpected agent square content: %q", content)
+	}
+}
