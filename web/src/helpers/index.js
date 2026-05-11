@@ -32,3 +32,4 @@ export * from './passkey';
 export * from './statusCodeRules';
 export * from './branding';
 export * from './headerNavModules';
+export * from './customPageContent';

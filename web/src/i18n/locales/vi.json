@@ -4187,6 +4187,15 @@
     "请使用微信扫描下方二维码完成支付。": "Vui lòng dùng WeChat quét mã QR bên dưới để hoàn tất thanh toán.",
     "二维码加载失败": "Không thể tải mã QR",
     "支付成功": "Thanh toán thành công",
-    "二维码已过期": "Mã QR đã hết hạn"
+    "二维码已过期": "Mã QR đã hết hạn",
+    "智能体广场": "Quảng trường tác tử",
+    "智能体广场内容": "Nội dung quảng trường tác tử",
+    "智能体广场内容更新失败": "Cập nhật nội dung quảng trường tác tử thất bại",
+    "智能体广场内容已更新": "Nội dung quảng trường tác tử đã được cập nhật",
+    "设置智能体广场内容": "Thiết lập nội dung quảng trường tác tử",
+    "管理员暂未设置任何智能体广场内容": "Quản trị viên chưa thiết lập nội dung quảng trường tác tử",
+    "加载智能体广场内容失败...": "Tải nội dung quảng trường tác tử thất bại...",
+    "在此输入智能体广场内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Nhập nội dung quảng trường tác tử tại đây. Hỗ trợ Markdown và HTML. Bạn cũng có thể nhập HTML iframe để nhúng trang bên ngoài",
+    "展示管理员配置的智能体广场内容": "Hiển thị nội dung quảng trường tác tử do quản trị viên cấu hình"
   }
 }

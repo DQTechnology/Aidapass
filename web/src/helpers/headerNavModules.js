@@ -66,7 +66,10 @@ export const normalizeHeaderNavModules = (modules) => {
       enabled: parsedModules.pricing,
       requireAuth: false,
     };
-  } else if (parsedModules.pricing && typeof parsedModules.pricing === 'object') {
+  } else if (
+    parsedModules.pricing &&
+    typeof parsedModules.pricing === 'object'
+  ) {
     normalized.pricing = {
       ...defaults.pricing,
       ...parsedModules.pricing,

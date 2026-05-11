@@ -48,6 +48,7 @@ const OtherSetting = () => {
     Footer: '',
     About: '',
     HomePageContent: '',
+    AgentSquareContent: '',
   });
   let [loading, setLoading] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -79,6 +80,7 @@ const OtherSetting = () => {
     SystemName: false,
     Logo: false,
     HomePageContent: false,
+    AgentSquareContent: false,
     About: false,
     Footer: false,
     CheckUpdate: false,
@@ -182,22 +184,22 @@ const OtherSetting = () => {
       setLoadingInput((loadingInput) => ({ ...loadingInput, Logo: false }));
     }
   };
-  // 个性化设置 - 首页内容
-  const submitOption = async (key) => {
+  // 个性化设置 - 自定义内容
+  const submitOption = async (key, successMessage, errorMessage) => {
     try {
       setLoadingInput((loadingInput) => ({
         ...loadingInput,
-        HomePageContent: true,
+        [key]: true,
       }));
       await updateOption(key, inputs[key]);
-      showSuccess('首页内容已更新');
+      showSuccess(successMessage);
     } catch (error) {
-      console.error('首页内容更新失败', error);
-      showError('首页内容更新失败');
+      console.error(errorMessage, error);
+      showError(errorMessage);
     } finally {
       setLoadingInput((loadingInput) => ({
         ...loadingInput,
-        HomePageContent: false,
+        [key]: false,
       }));
     }
   };
@@ -455,10 +457,38 @@ const OtherSetting = () => {
                 autosize={{ minRows: 6, maxRows: 12 }}
               />
               <Button
-                onClick={() => submitOption('HomePageContent')}
+                onClick={() =>
+                  submitOption(
+                    'HomePageContent',
+                    t('首页内容已更新'),
+                    t('首页内容更新失败'),
+                  )
+                }
                 loading={loadingInput['HomePageContent']}
               >
                 {t('设置首页内容')}
+              </Button>
+              <Form.TextArea
+                label={t('智能体广场内容')}
+                placeholder={t(
+                  '在此输入智能体广场内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面',
+                )}
+                field={'AgentSquareContent'}
+                onChange={handleInputChange}
+                style={{ fontFamily: 'JetBrains Mono, Consolas' }}
+                autosize={{ minRows: 6, maxRows: 12 }}
+              />
+              <Button
+                onClick={() =>
+                  submitOption(
+                    'AgentSquareContent',
+                    t('智能体广场内容已更新'),
+                    t('智能体广场内容更新失败'),
+                  )
+                }
+                loading={loadingInput['AgentSquareContent']}
+              >
+                {t('设置智能体广场内容')}
               </Button>
               <Form.TextArea
                 label={t('关于')}

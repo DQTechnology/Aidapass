@@ -3653,6 +3653,15 @@
     "请使用微信扫描下方二维码完成支付。": "Veuillez utiliser WeChat pour scanner le code QR ci-dessous afin de finaliser le paiement.",
     "二维码加载失败": "Impossible de charger le code QR",
     "支付成功": "Paiement réussi",
-    "二维码已过期": "Le code QR a expiré"
+    "二维码已过期": "Le code QR a expiré",
+    "智能体广场": "Place des agents",
+    "智能体广场内容": "Contenu de la place des agents",
+    "智能体广场内容更新失败": "Échec de la mise à jour du contenu de la place des agents",
+    "智能体广场内容已更新": "Contenu de la place des agents mis à jour",
+    "设置智能体广场内容": "Définir le contenu de la place des agents",
+    "管理员暂未设置任何智能体广场内容": "L’administrateur n’a pas encore défini de contenu pour la place des agents",
+    "加载智能体广场内容失败...": "Échec du chargement du contenu de la place des agents...",
+    "在此输入智能体广场内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Saisissez ici le contenu de la place des agents. Markdown et HTML sont pris en charge. Vous pouvez aussi saisir du HTML iframe pour intégrer une page externe",
+    "展示管理员配置的智能体广场内容": "Afficher le contenu de la place des agents configuré par l’administrateur"
   }
 }

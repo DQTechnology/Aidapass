@@ -3798,6 +3798,15 @@
     "请使用微信扫描下方二维码完成支付。": "Please use WeChat to scan the QR code below to complete the payment.",
     "二维码加载失败": "Failed to load QR code",
     "支付成功": "Payment successful",
-    "二维码已过期": "QR code has expired"
+    "二维码已过期": "QR code has expired",
+    "智能体广场": "Agent Square",
+    "智能体广场内容": "Agent Square Content",
+    "智能体广场内容更新失败": "Failed to update agent square content",
+    "智能体广场内容已更新": "Agent square content updated",
+    "设置智能体广场内容": "Set Agent Square Content",
+    "管理员暂未设置任何智能体广场内容": "The administrator has not set any agent square content yet",
+    "加载智能体广场内容失败...": "Failed to load agent square content...",
+    "在此输入智能体广场内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Enter agent square content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page",
+    "展示管理员配置的智能体广场内容": "Display the agent square content configured by the administrator"
   }
 }
