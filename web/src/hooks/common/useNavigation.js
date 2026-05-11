@@ -18,20 +18,12 @@ For commercial licensing, please contact support@quantumnous.com
 */
 
 import { useMemo } from 'react';
+import { defaultHeaderNavModules } from '../../helpers';
 
 export const useNavigation = (t, docsLink, headerNavModules) => {
   const mainNavLinks = useMemo(() => {
-    // 默认配置，如果没有传入配置则显示所有模块
-    const defaultModules = {
-      home: true,
-      console: true,
-      pricing: true,
-      docs: true,
-      about: true,
-    };
-
     // 使用传入的配置或默认配置
-    const modules = headerNavModules || defaultModules;
+    const modules = headerNavModules || defaultHeaderNavModules;
 
     const allLinks = [
       {
@@ -43,6 +35,11 @@ export const useNavigation = (t, docsLink, headerNavModules) => {
         text: t('控制台'),
         itemKey: 'console',
         to: '/console',
+      },
+      {
+        text: t('智能体广场'),
+        itemKey: 'agents',
+        to: '/agents',
       },
       {
         text: t('模型广场'),
