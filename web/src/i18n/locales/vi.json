@@ -4196,6 +4196,23 @@
     "管理员暂未设置任何智能体广场内容": "Quản trị viên chưa thiết lập nội dung quảng trường tác tử",
     "加载智能体广场内容失败...": "Tải nội dung quảng trường tác tử thất bại...",
     "在此输入智能体广场内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Nhập nội dung quảng trường tác tử tại đây. Hỗ trợ Markdown và HTML. Bạn cũng có thể nhập HTML iframe để nhúng trang bên ngoài",
-    "展示管理员配置的智能体广场内容": "Hiển thị nội dung quảng trường tác tử do quản trị viên cấu hình"
+    "展示管理员配置的智能体广场内容": "Hiển thị nội dung quảng trường tác tử do quản trị viên cấu hình",
+    "智能体下载": "Tải tác tử",
+    "智能体下载内容": "Nội dung tải tác tử",
+    "智能体下载内容更新失败": "Cập nhật nội dung tải tác tử thất bại",
+    "智能体下载内容已更新": "Nội dung tải tác tử đã được cập nhật",
+    "设置智能体下载内容": "Thiết lập nội dung tải tác tử",
+    "管理员暂未设置任何智能体下载内容": "Quản trị viên chưa thiết lập nội dung tải tác tử",
+    "加载智能体下载内容失败...": "Tải nội dung tải tác tử thất bại...",
+    "在此输入智能体下载内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Nhập nội dung tải tác tử tại đây. Hỗ trợ Markdown và HTML. Bạn cũng có thể nhập HTML iframe để nhúng trang bên ngoài",
+    "展示管理员配置的智能体下载内容": "Hiển thị nội dung tải tác tử do quản trị viên cấu hình",
+    "配置说明内容": "Nội dung hướng dẫn cấu hình",
+    "配置说明内容更新失败": "Cập nhật nội dung hướng dẫn cấu hình thất bại",
+    "配置说明内容已更新": "Nội dung hướng dẫn cấu hình đã được cập nhật",
+    "设置配置说明内容": "Thiết lập nội dung hướng dẫn cấu hình",
+    "管理员暂未设置任何配置说明内容": "Quản trị viên chưa thiết lập nội dung hướng dẫn cấu hình",
+    "加载配置说明内容失败...": "Tải nội dung hướng dẫn cấu hình thất bại...",
+    "在此输入配置说明内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Nhập nội dung hướng dẫn cấu hình tại đây. Hỗ trợ Markdown và HTML. Bạn cũng có thể nhập HTML iframe để nhúng trang bên ngoài",
+    "展示管理员配置的配置说明内容": "Hiển thị nội dung hướng dẫn cấu hình do quản trị viên cấu hình"
   }
 }

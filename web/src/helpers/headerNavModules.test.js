@@ -24,17 +24,18 @@ import {
   normalizeHeaderNavModules,
 } from './headerNavModules.js';
 
-test('defaults include the agent square navigation module', () => {
+test('defaults include custom content navigation modules', () => {
   const modules = normalizeHeaderNavModules();
 
   assert.equal(modules.agents, true);
+  assert.equal(modules.configGuide, true);
   assert.deepEqual(modules.pricing, {
     enabled: true,
     requireAuth: false,
   });
 });
 
-test('legacy header nav JSON keeps the new agent square enabled', () => {
+test('legacy header nav JSON keeps new custom content modules enabled', () => {
   const modules = normalizeHeaderNavModules(
     JSON.stringify({
       home: true,
@@ -46,6 +47,7 @@ test('legacy header nav JSON keeps the new agent square enabled', () => {
   );
 
   assert.equal(modules.agents, true);
+  assert.equal(modules.configGuide, true);
   assert.equal(modules.docs, false);
   assert.deepEqual(modules.pricing, {
     enabled: true,

@@ -3807,6 +3807,23 @@
     "管理员暂未设置任何智能体广场内容": "The administrator has not set any agent square content yet",
     "加载智能体广场内容失败...": "Failed to load agent square content...",
     "在此输入智能体广场内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Enter agent square content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page",
-    "展示管理员配置的智能体广场内容": "Display the agent square content configured by the administrator"
+    "展示管理员配置的智能体广场内容": "Display the agent square content configured by the administrator",
+    "智能体下载": "Agent Download",
+    "智能体下载内容": "Agent Download Content",
+    "智能体下载内容更新失败": "Failed to update agent download content",
+    "智能体下载内容已更新": "Agent download content updated",
+    "设置智能体下载内容": "Set Agent Download Content",
+    "管理员暂未设置任何智能体下载内容": "The administrator has not set any agent download content yet",
+    "加载智能体下载内容失败...": "Failed to load agent download content...",
+    "在此输入智能体下载内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Enter agent download content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page",
+    "展示管理员配置的智能体下载内容": "Display the agent download content configured by the administrator",
+    "配置说明内容": "Configuration Guide Content",
+    "配置说明内容更新失败": "Failed to update configuration guide content",
+    "配置说明内容已更新": "Configuration guide content updated",
+    "设置配置说明内容": "Set Configuration Guide Content",
+    "管理员暂未设置任何配置说明内容": "The administrator has not set any configuration guide content yet",
+    "加载配置说明内容失败...": "Failed to load configuration guide content...",
+    "在此输入配置说明内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Enter configuration guide content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page",
+    "展示管理员配置的配置说明内容": "Display the configuration guide content configured by the administrator"
   }
 }

@@ -37,7 +37,7 @@ export const useNavigation = (t, docsLink, headerNavModules) => {
         to: '/console',
       },
       {
-        text: t('智能体广场'),
+        text: t('智能体下载'),
         itemKey: 'agents',
         to: '/agents',
       },
@@ -56,6 +56,11 @@ export const useNavigation = (t, docsLink, headerNavModules) => {
             },
           ]
         : []),
+      {
+        text: t('配置说明'),
+        itemKey: 'configGuide',
+        to: '/config-guide',
+      },
       {
         text: t('关于'),
         itemKey: 'about',

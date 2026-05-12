@@ -144,8 +144,8 @@ export default function SettingsHeaderNavModules(props) {
     },
     {
       key: 'agents',
-      title: t('智能体广场'),
-      description: t('展示管理员配置的智能体广场内容'),
+      title: t('智能体下载'),
+      description: t('展示管理员配置的智能体下载内容'),
     },
     {
       key: 'pricing',
@@ -157,6 +157,11 @@ export default function SettingsHeaderNavModules(props) {
       key: 'docs',
       title: t('文档'),
       description: t('系统文档和帮助信息'),
+    },
+    {
+      key: 'configGuide',
+      title: t('配置说明'),
+      description: t('展示管理员配置的配置说明内容'),
     },
     {
       key: 'about',
