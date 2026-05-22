@@ -1902,6 +1902,24 @@ func TestApplyParamOverrideWithRelayInfoMixedLegacyAndOperations(t *testing.T) {
 	}
 }
 
+func TestBuildRequestHeadersContextExcludesSensitiveAuthorizationHeaders(t *testing.T) {
+	ctx := buildRequestHeadersContext(map[string]string{
+		"Authorization":       "Basic secret",
+		"Proxy-Authorization": "Basic proxy-secret",
+		"X-Trace":             "trace-123",
+	})
+
+	if _, exists := ctx["authorization"]; exists {
+		t.Fatalf("expected authorization to be excluded from request header context")
+	}
+	if _, exists := ctx["proxy-authorization"]; exists {
+		t.Fatalf("expected proxy-authorization to be excluded from request header context")
+	}
+	if got := ctx["x-trace"]; got != "trace-123" {
+		t.Fatalf("expected x-trace to be preserved, got: %v", got)
+	}
+}
+
 func TestApplyParamOverrideWithRelayInfoMoveAndCopyHeaders(t *testing.T) {
 	info := &RelayInfo{
 		ChannelMeta: &ChannelMeta{

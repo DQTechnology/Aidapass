@@ -20,6 +20,7 @@ func buildMaskedTokenResponse(token *model.Token) *model.Token {
 	}
 	maskedToken := *token
 	maskedToken.Key = token.GetMaskedKey()
+	maskedToken.Password = token.GetMaskedPassword()
 	return &maskedToken
 }
 
@@ -29,6 +30,20 @@ func buildMaskedTokenResponses(tokens []*model.Token) []*model.Token {
 		maskedTokens = append(maskedTokens, buildMaskedTokenResponse(token))
 	}
 	return maskedTokens
+}
+
+func buildTokenCreateResponse(token *model.Token, credential *common.TokenCredential) gin.H {
+	data := gin.H{
+		"token_id": token.Id,
+		"mode":     "token",
+	}
+	if credential != nil {
+		data["mode"] = "credential"
+		data["username"] = credential.Username
+		data["password"] = credential.Password
+		data["credential_type"] = credential.CredentialType
+	}
+	return data
 }
 
 func GetAllTokens(c *gin.Context) {
@@ -94,6 +109,23 @@ func GetTokenKey(c *gin.Context) {
 	})
 }
 
+func GetTokenPassword(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	userId := c.GetInt("id")
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	token, err := model.GetTokenByIds(id, userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, gin.H{
+		"password": token.GetFullPassword(),
+	})
+}
+
 func GetTokenStatus(c *gin.Context) {
 	tokenId := c.GetInt("token_id")
 	userId := c.GetInt("id")
@@ -116,26 +148,25 @@ func GetTokenStatus(c *gin.Context) {
 }
 
 func GetTokenUsage(c *gin.Context) {
-	authHeader := c.GetHeader("Authorization")
-	if authHeader == "" {
+	tokenID := c.GetInt("token_id")
+	tokenKey := c.GetString("token_key")
+
+	var (
+		token *model.Token
+		err   error
+	)
+	switch {
+	case tokenID != 0:
+		token, err = model.GetTokenById(tokenID)
+	case tokenKey != "":
+		token, err = model.GetTokenByKey(strings.TrimPrefix(tokenKey, "sk-"), false)
+	default:
 		c.JSON(http.StatusUnauthorized, gin.H{
 			"success": false,
-			"message": "No Authorization header",
+			"message": "No token context",
 		})
 		return
 	}
-
-	parts := strings.Split(authHeader, " ")
-	if len(parts) != 2 || strings.ToLower(parts[0]) != "bearer" {
-		c.JSON(http.StatusUnauthorized, gin.H{
-			"success": false,
-			"message": "Invalid Bearer token",
-		})
-		return
-	}
-	tokenKey := parts[1]
-
-	token, err := model.GetTokenByKey(strings.TrimPrefix(tokenKey, "sk-"), false)
 	if err != nil {
 		common.SysError("failed to get token by key: " + err.Error())
 		common.ApiErrorI18n(c, i18n.MsgTokenGetInfoFailed)
@@ -207,10 +238,21 @@ func AddToken(c *gin.Context) {
 		common.SysLog("failed to generate token key: " + err.Error())
 		return
 	}
+	var credential *common.TokenCredential
+	if operation_setting.IsUsernamePasswordModeEnabled() {
+		credential, err = common.IssueTokenCredentialV1(key)
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	}
 	cleanToken := model.Token{
 		UserId:             c.GetInt("id"),
 		Name:               token.Name,
 		Key:                key,
+		Username:           "",
+		Password:           "",
+		CredentialType:     "",
 		CreatedTime:        common.GetTimestamp(),
 		AccessedTime:       common.GetTimestamp(),
 		ExpiredTime:        token.ExpiredTime,
@@ -222,15 +264,17 @@ func AddToken(c *gin.Context) {
 		Group:              token.Group,
 		CrossGroupRetry:    token.CrossGroupRetry,
 	}
+	if credential != nil {
+		cleanToken.Username = credential.Username
+		cleanToken.Password = credential.Password
+		cleanToken.CredentialType = credential.CredentialType
+	}
 	err = cleanToken.Insert()
 	if err != nil {
 		common.ApiError(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-	})
+	common.ApiSuccess(c, buildTokenCreateResponse(&cleanToken, credential))
 }
 
 func DeleteToken(c *gin.Context) {

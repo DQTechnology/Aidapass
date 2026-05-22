@@ -10,12 +10,20 @@ import (
 
 func cacheSetToken(token Token) error {
 	key := common.GenerateHMAC(token.Key)
-	token.Clean()
+	token = sanitizeTokenForCache(token)
 	err := common.RedisHSetObj(fmt.Sprintf("token:%s", key), &token, time.Duration(common.RedisKeyCacheSeconds())*time.Second)
 	if err != nil {
 		return err
 	}
 	return nil
+}
+
+func sanitizeTokenForCache(token Token) Token {
+	token.Clean()
+	token.Username = ""
+	token.Password = ""
+	token.CredentialType = ""
+	return token
 }
 
 func cacheDeleteToken(key string) error {
@@ -60,6 +68,10 @@ func cacheGetTokenByKey(key string) (*Token, error) {
 	if err != nil {
 		return nil, err
 	}
+	return restoreTokenKeyFromCache(token, key), nil
+}
+
+func restoreTokenKeyFromCache(token Token, key string) *Token {
 	token.Key = key
-	return &token, nil
+	return &token
 }

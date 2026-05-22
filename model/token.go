@@ -15,6 +15,9 @@ type Token struct {
 	Id                 int            `json:"id"`
 	UserId             int            `json:"user_id" gorm:"index"`
 	Key                string         `json:"key" gorm:"type:varchar(128);uniqueIndex"`
+	Username           string         `json:"username" gorm:"type:varchar(64);index"`
+	Password           string         `json:"password" gorm:"type:text"`
+	CredentialType     string         `json:"credential_type" gorm:"type:varchar(32);default:''"`
 	Status             int            `json:"status" gorm:"default:1"`
 	Name               string         `json:"name" gorm:"index" `
 	CreatedTime        int64          `json:"created_time" gorm:"bigint"`
@@ -54,6 +57,27 @@ func (token *Token) GetFullKey() string {
 
 func (token *Token) GetMaskedKey() string {
 	return MaskTokenKey(token.Key)
+}
+
+func MaskTokenPassword(password string) string {
+	if password == "" {
+		return ""
+	}
+	if len(password) <= 8 {
+		return strings.Repeat("*", len(password))
+	}
+	if len(password) <= 16 {
+		return password[:4] + "****" + password[len(password)-4:]
+	}
+	return password[:6] + "********" + password[len(password)-6:]
+}
+
+func (token *Token) GetFullPassword() string {
+	return token.Password
+}
+
+func (token *Token) GetMaskedPassword() string {
+	return MaskTokenPassword(token.Password)
 }
 
 func (token *Token) GetIpLimits() []string {
@@ -253,6 +277,9 @@ func GetTokenById(id int) (*Token, error) {
 }
 
 func GetTokenByKey(key string, fromDB bool) (token *Token, err error) {
+	if commonKeyCol == "" {
+		initCol()
+	}
 	defer func() {
 		// Update Redis cache asynchronously on successful DB read
 		if shouldUpdateRedis(fromDB, err) && token != nil {
@@ -274,6 +301,23 @@ func GetTokenByKey(key string, fromDB bool) (token *Token, err error) {
 	fromDB = true
 	err = DB.Where(commonKeyCol+" = ?", key).First(&token).Error
 	return token, err
+}
+
+func GetTokenByCredentialUsername(username string) (*Token, error) {
+	if username == "" {
+		return nil, ErrTokenInvalid
+	}
+	var tokens []Token
+	err := DB.Where("username = ? AND credential_type = ?", username, common.TokenCredentialTypeV1).
+		Limit(2).
+		Find(&tokens).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(tokens) != 1 {
+		return nil, ErrTokenInvalid
+	}
+	return &tokens[0], nil
 }
 
 func (token *Token) Insert() error {

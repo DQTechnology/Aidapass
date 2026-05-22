@@ -1,9 +1,12 @@
 package common
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/QuantumNous/new-api/types"
+	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
 
@@ -37,4 +40,20 @@ func TestRelayInfoGetFinalRequestRelayFormatFallsBackToRelayFormat(t *testing.T)
 func TestRelayInfoGetFinalRequestRelayFormatNilReceiver(t *testing.T) {
 	var info *RelayInfo
 	require.Equal(t, types.RelayFormat(""), info.GetFinalRequestRelayFormat())
+}
+
+func TestCloneRequestHeadersExcludesSensitiveAuthorizationHeaders(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	recorder := httptest.NewRecorder()
+	ctx, _ := gin.CreateTestContext(recorder)
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	ctx.Request.Header.Set("Authorization", "Basic abc123")
+	ctx.Request.Header.Set("Proxy-Authorization", "Basic proxy456")
+	ctx.Request.Header.Set("Content-Type", "application/json")
+
+	headers := cloneRequestHeaders(ctx)
+	require.NotContains(t, headers, "Authorization")
+	require.NotContains(t, headers, "Proxy-Authorization")
+	require.Equal(t, "application/json", headers["Content-Type"])
 }
