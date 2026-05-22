@@ -38,6 +38,7 @@ const TITLE_TYPE_PERSONAL = 'personal';
 const TITLE_TYPE_COMPANY = 'company';
 const INVOICE_TYPE_NORMAL = 'normal';
 const INVOICE_TYPE_SPECIAL = 'special';
+const FORM_LABEL_POSITION = 'left';
 
 const COMPANY_ONLY_FIELDS = [
   'tax_id',
@@ -227,6 +228,7 @@ const InvoiceRequestModal = ({ visible, topup, onClose, onSubmitted }) => {
             getFormApi={(api) => (formApiRef.current = api)}
             onSubmit={submit}
             onSubmitFail={handleSubmitFail}
+            labelPosition={FORM_LABEL_POSITION}
             labelWidth={120}
           >
             <Form.RadioGroup
