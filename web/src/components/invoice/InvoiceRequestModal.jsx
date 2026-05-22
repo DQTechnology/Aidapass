@@ -31,6 +31,7 @@ import {
 import { ReceiptText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, renderQuota, showError, showSuccess } from '../../helpers';
+import { getCurrencyConfig } from '../../helpers/render';
 
 const { Text } = Typography;
 
@@ -65,7 +66,8 @@ const trimValue = (value) => (typeof value === 'string' ? value.trim() : '');
 
 const formatMoney = (money) => {
   const value = Number(money);
-  return Number.isFinite(value) ? `¥${value.toFixed(2)}` : '-';
+  const { symbol } = getCurrencyConfig();
+  return Number.isFinite(value) ? `${symbol}${value.toFixed(2)}` : '-';
 };
 
 const emailRule = (t) => ({

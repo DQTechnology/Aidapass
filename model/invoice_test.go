@@ -289,8 +289,6 @@ func TestListUserInvoiceRows_MergesSubmittedInvoiceIntoSuccessfulTopUpRow(t *tes
 	require.NotNil(t, row.InvoiceID)
 	assert.Equal(t, invoice.Id, *row.InvoiceID)
 	assert.Equal(t, InvoiceStatusSubmitted, row.InvoiceStatus)
-	require.NotNil(t, row.Invoice)
-	assert.Equal(t, invoice.Id, row.Invoice.Id)
 }
 
 func TestListUserInvoiceRows_ReturnsEmptySliceWhenNoSuccessfulTopUps(t *testing.T) {

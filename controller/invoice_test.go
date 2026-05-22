@@ -250,6 +250,11 @@ func TestGetUserInvoicesReturnsMergedRows(t *testing.T) {
 	assert.Equal(t, http.StatusOK, recorder.Code)
 	response := decodeInvoiceAPIResponse(t, recorder)
 	require.True(t, response.Success, "response message: %s", response.Message)
+	assert.NotContains(t, string(response.Data), `"invoice":`)
+	assert.NotContains(t, string(response.Data), `"tax_id":`)
+	assert.NotContains(t, string(response.Data), `"bank_account":`)
+	assert.NotContains(t, string(response.Data), `"registered_address":`)
+	assert.NotContains(t, string(response.Data), `"email":`)
 
 	var page invoicePageResponse
 	require.NoError(t, common.Unmarshal(response.Data, &page))
@@ -267,13 +272,10 @@ func TestGetUserInvoicesReturnsMergedRows(t *testing.T) {
 	assert.True(t, appliedRow.InvoiceApplied)
 	require.NotNil(t, appliedRow.InvoiceID)
 	assert.Equal(t, model.InvoiceStatusSubmitted, appliedRow.InvoiceStatus)
-	require.NotNil(t, appliedRow.Invoice)
-	assert.Equal(t, appliedTopUp.Id, appliedRow.Invoice.TopUpID)
 
 	unappliedRow := rowsByTopUpID[unappliedTopUp.Id]
 	assert.False(t, unappliedRow.InvoiceApplied)
 	assert.Nil(t, unappliedRow.InvoiceID)
-	assert.Nil(t, unappliedRow.Invoice)
 }
 
 func TestGetUserInvoiceIsolatesUsersAndMapsMissingToNotFound(t *testing.T) {

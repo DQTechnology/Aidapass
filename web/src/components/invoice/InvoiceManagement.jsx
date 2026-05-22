@@ -34,6 +34,7 @@ import {
 import { Eye, FileText, ReceiptText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, renderQuota, showError, timestamp2string } from '../../helpers';
+import { getCurrencyConfig } from '../../helpers/render';
 import InvoiceDetailModal from './InvoiceDetailModal';
 import InvoiceRequestModal from './InvoiceRequestModal';
 
@@ -54,7 +55,8 @@ const INVOICE_STATUS_CONFIG = {
 
 const formatMoney = (money) => {
   const value = Number(money);
-  return Number.isFinite(value) ? `¥${value.toFixed(2)}` : '-';
+  const { symbol } = getCurrencyConfig();
+  return Number.isFinite(value) ? `${symbol}${value.toFixed(2)}` : '-';
 };
 
 const formatTime = (timestamp) => {
@@ -100,7 +102,7 @@ const InvoiceManagement = () => {
   const [requestVisible, setRequestVisible] = useState(false);
   const [detailVisible, setDetailVisible] = useState(false);
   const [selectedTopup, setSelectedTopup] = useState(null);
-  const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [selectedInvoiceID, setSelectedInvoiceID] = useState(null);
 
   const loadInvoices = useCallback(async () => {
     setLoading(true);
@@ -131,8 +133,8 @@ const InvoiceManagement = () => {
     setRequestVisible(true);
   };
 
-  const openDetailModal = (invoice) => {
-    setSelectedInvoice(invoice);
+  const openDetailModal = (invoiceID) => {
+    setSelectedInvoiceID(invoiceID);
     setDetailVisible(true);
   };
 
@@ -194,7 +196,7 @@ const InvoiceManagement = () => {
               theme='light'
               type='primary'
               icon={<Eye size={14} />}
-              onClick={() => openDetailModal(record.invoice)}
+              onClick={() => openDetailModal(record.invoice_id)}
             >
               {t('查看详情')}
             </Button>
@@ -268,8 +270,11 @@ const InvoiceManagement = () => {
 
       <InvoiceDetailModal
         visible={detailVisible}
-        invoice={selectedInvoice}
-        onClose={() => setDetailVisible(false)}
+        invoiceId={selectedInvoiceID}
+        onClose={() => {
+          setDetailVisible(false);
+          setSelectedInvoiceID(null);
+        }}
       />
     </div>
   );

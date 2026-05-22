@@ -85,10 +85,9 @@ type InvoiceTopUpRow struct {
 	CompleteTime  int64   `json:"complete_time"`
 	Status        string  `json:"status"`
 
-	InvoiceApplied bool     `json:"invoice_applied"`
-	InvoiceID      *int     `json:"invoice_id"`
-	InvoiceStatus  string   `json:"invoice_status"`
-	Invoice        *Invoice `json:"invoice"`
+	InvoiceApplied bool   `json:"invoice_applied"`
+	InvoiceID      *int   `json:"invoice_id"`
+	InvoiceStatus  string `json:"invoice_status"`
 }
 
 func ValidateInvoiceCreateRequest(req InvoiceCreateRequest) error {
@@ -192,7 +191,9 @@ func ListUserInvoiceRows(userID int, pageInfo common.PageInfo) ([]InvoiceTopUpRo
 	}
 
 	var invoices []Invoice
-	if err := DB.Where("user_id = ? AND topup_id IN ?", userID, topUpIDs).Find(&invoices).Error; err != nil {
+	if err := DB.Select("id", "topup_id", "status").
+		Where("user_id = ? AND topup_id IN ?", userID, topUpIDs).
+		Find(&invoices).Error; err != nil {
 		return nil, 0, err
 	}
 	invoiceByTopUpID := make(map[int]*Invoice, len(invoices))
@@ -217,7 +218,6 @@ func ListUserInvoiceRows(userID int, pageInfo common.PageInfo) ([]InvoiceTopUpRo
 			row.InvoiceApplied = true
 			row.InvoiceID = &invoice.Id
 			row.InvoiceStatus = invoice.Status
-			row.Invoice = invoice
 		}
 		rows = append(rows, row)
 	}

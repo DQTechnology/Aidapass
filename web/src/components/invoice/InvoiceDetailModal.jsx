@@ -17,10 +17,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React from 'react';
-import { Descriptions, Empty, Modal, Tag, Typography } from '@douyinfe/semi-ui';
+import React, { useEffect, useState } from 'react';
+import {
+  Descriptions,
+  Empty,
+  Modal,
+  Spin,
+  Tag,
+  Typography,
+} from '@douyinfe/semi-ui';
 import { ReceiptText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { API, showError } from '../../helpers';
 
 const { Text } = Typography;
 
@@ -53,8 +61,55 @@ const renderStatusTag = (status, t) => {
   return <Tag color={config.color}>{t(config.label)}</Tag>;
 };
 
-const InvoiceDetailModal = ({ visible, invoice, onClose }) => {
+const InvoiceDetailModal = ({ visible, invoiceId, onClose }) => {
   const { t } = useTranslation();
+  const [invoice, setInvoice] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!visible) {
+      setInvoice(null);
+      setLoading(false);
+      return;
+    }
+
+    if (!invoiceId) {
+      setInvoice(null);
+      return;
+    }
+
+    let ignored = false;
+    const loadInvoice = async () => {
+      setLoading(true);
+      try {
+        const res = await API.get(`/api/user/invoices/${invoiceId}`);
+        const { success, message, data } = res.data;
+        if (ignored) {
+          return;
+        }
+        if (success) {
+          setInvoice(data);
+        } else {
+          setInvoice(null);
+          showError(message || t('加载发票详情失败'));
+        }
+      } catch (error) {
+        if (!ignored) {
+          setInvoice(null);
+          showError(error?.response?.data?.message || t('加载发票详情失败'));
+        }
+      } finally {
+        if (!ignored) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadInvoice();
+    return () => {
+      ignored = true;
+    };
+  }, [visible, invoiceId, t]);
 
   const data = invoice
     ? [
@@ -135,7 +190,11 @@ const InvoiceDetailModal = ({ visible, invoice, onClose }) => {
       width={720}
       centered
     >
-      {invoice ? (
+      {loading ? (
+        <div className='flex justify-center py-6'>
+          <Spin />
+        </div>
+      ) : invoice ? (
         <Descriptions data={data} />
       ) : (
         <Empty description={t('暂无发票详情')} />
