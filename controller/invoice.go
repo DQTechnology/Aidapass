@@ -2,7 +2,6 @@ package controller
 
 import (
 	"errors"
-	"net/http"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -35,10 +34,7 @@ func CreateInvoice(c *gin.Context) {
 	userID := c.GetInt("id")
 	var req model.InvoiceCreateRequest
 	if err := common.DecodeJson(c.Request.Body, &req); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"success": false,
-			"message": invalidParamsMessage,
-		})
+		common.ApiErrorMsg(c, invalidParamsMessage)
 		return
 	}
 

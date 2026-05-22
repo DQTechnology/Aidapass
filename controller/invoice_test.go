@@ -10,7 +10,10 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/gin-contrib/sessions"
+	"github.com/gin-contrib/sessions/cookie"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
@@ -126,6 +129,75 @@ func validPersonalInvoiceControllerRequest(topUpID int) model.InvoiceCreateReque
 	}
 }
 
+func invoiceTestRouter() *gin.Engine {
+	router := gin.New()
+	router.Use(sessions.Sessions("invoice_test_session", cookie.NewStore([]byte("invoice-test-secret"))))
+	router.GET("/test-login/:id", func(c *gin.Context) {
+		userID, err := strconv.Atoi(c.Param("id"))
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		session := sessions.Default(c)
+		session.Set("username", "invoice-user")
+		session.Set("role", common.RoleCommonUser)
+		session.Set("id", userID)
+		session.Set("status", common.UserStatusEnabled)
+		session.Set("group", "default")
+		if err := session.Save(); err != nil {
+			common.ApiError(c, err)
+			return
+		}
+		common.ApiSuccess(c, nil)
+	})
+
+	selfRoute := router.Group("/api/user")
+	selfRoute.Use(middleware.UserAuth())
+	{
+		selfRoute.GET("/invoices", GetUserInvoices)
+		selfRoute.POST("/invoices", middleware.CriticalRateLimit(), CreateInvoice)
+		selfRoute.GET("/invoices/:id", GetUserInvoice)
+	}
+	return router
+}
+
+func performInvoiceRouterRequest(t *testing.T, router *gin.Engine, method string, target string, body any, userID int, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+	t.Helper()
+
+	requestBody := bytes.NewReader(nil)
+	if body != nil {
+		payload, err := common.Marshal(body)
+		require.NoError(t, err)
+		requestBody = bytes.NewReader(payload)
+	}
+
+	req := httptest.NewRequest(method, target, requestBody)
+	req.Header.Set("Content-Type", "application/json")
+	if userID > 0 {
+		req.Header.Set("New-Api-User", strconv.Itoa(userID))
+	}
+	for _, cookie := range cookies {
+		req.AddCookie(cookie)
+	}
+	recorder := httptest.NewRecorder()
+	router.ServeHTTP(recorder, req)
+	return recorder
+}
+
+func loginInvoiceTestRouter(t *testing.T, router *gin.Engine, userID int) []*http.Cookie {
+	t.Helper()
+
+	recorder := performInvoiceRouterRequest(t, router, http.MethodGet, "/test-login/"+strconv.Itoa(userID), nil, 0)
+	require.Equal(t, http.StatusOK, recorder.Code)
+	require.True(t, decodeInvoiceAPIResponse(t, recorder).Success)
+
+	result := recorder.Result()
+	t.Cleanup(func() {
+		_ = result.Body.Close()
+	})
+	return result.Cookies()
+}
+
 func TestCreateInvoiceCreatesPersonalNormalInvoice(t *testing.T) {
 	setupInvoiceControllerTestDB(t)
 	topUp := seedInvoiceControllerTopUp(t, 1, common.TopUpStatusSuccess, "invoice-controller-create")
@@ -237,6 +309,14 @@ func TestGetUserInvoiceIsolatesUsersAndMapsMissingToNotFound(t *testing.T) {
 	invalidResponse := decodeInvoiceAPIResponse(t, invalidRecorder)
 	assert.False(t, invalidResponse.Success)
 	assert.Equal(t, invoiceNotFoundMessage, invalidResponse.Message)
+
+	missingCtx, missingRecorder := invoiceTestContext(t, http.MethodGet, "/api/user/invoices/999999", nil, 4)
+	missingCtx.Params = gin.Params{{Key: "id", Value: "999999"}}
+	GetUserInvoice(missingCtx)
+
+	missingResponse := decodeInvoiceAPIResponse(t, missingRecorder)
+	assert.False(t, missingResponse.Success)
+	assert.Equal(t, invoiceNotFoundMessage, missingResponse.Message)
 }
 
 func TestCreateInvoiceRejectsBadJSON(t *testing.T) {
@@ -245,8 +325,31 @@ func TestCreateInvoiceRejectsBadJSON(t *testing.T) {
 	ctx, recorder := invoiceTestContext(t, http.MethodPost, "/api/user/invoices", "{", 6)
 	CreateInvoice(ctx)
 
-	assert.Equal(t, http.StatusBadRequest, recorder.Code)
+	assert.Equal(t, http.StatusOK, recorder.Code)
 	response := decodeInvoiceAPIResponse(t, recorder)
 	assert.False(t, response.Success)
 	assert.Equal(t, invalidParamsMessage, response.Message)
+}
+
+func TestInvoiceRoutesRequireAuthAndWirePost(t *testing.T) {
+	setupInvoiceControllerTestDB(t)
+	router := invoiceTestRouter()
+	topUp := seedInvoiceControllerTopUp(t, 7, common.TopUpStatusSuccess, "invoice-controller-route-post")
+	req := validPersonalInvoiceControllerRequest(topUp.Id)
+
+	unauthenticatedRecorder := performInvoiceRouterRequest(t, router, http.MethodGet, "/api/user/invoices", nil, 0)
+	assert.Equal(t, http.StatusUnauthorized, unauthenticatedRecorder.Code)
+	unauthenticatedResponse := decodeInvoiceAPIResponse(t, unauthenticatedRecorder)
+	assert.False(t, unauthenticatedResponse.Success)
+
+	cookies := loginInvoiceTestRouter(t, router, 7)
+	postRecorder := performInvoiceRouterRequest(t, router, http.MethodPost, "/api/user/invoices", req, 7, cookies...)
+	assert.Equal(t, http.StatusOK, postRecorder.Code)
+	postResponse := decodeInvoiceAPIResponse(t, postRecorder)
+	require.True(t, postResponse.Success, "response message: %s", postResponse.Message)
+
+	var invoice model.Invoice
+	require.NoError(t, common.Unmarshal(postResponse.Data, &invoice))
+	assert.Equal(t, 7, invoice.UserID)
+	assert.Equal(t, topUp.Id, invoice.TopUpID)
 }
