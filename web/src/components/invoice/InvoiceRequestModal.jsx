@@ -219,7 +219,7 @@ const InvoiceRequestModal = ({ visible, topup, onClose, onSubmitted }) => {
       centered
     >
       <Spin spinning={submitting}>
-        <Space vertical style={{ width: '100%' }} spacing='medium'>
+        <Space vertical style={{ width: '100%' }} spacing={16}>
           <Descriptions data={orderInfo} />
 
           <Form
@@ -227,7 +227,6 @@ const InvoiceRequestModal = ({ visible, topup, onClose, onSubmitted }) => {
             getFormApi={(api) => (formApiRef.current = api)}
             onSubmit={submit}
             onSubmitFail={handleSubmitFail}
-            labelPosition='left'
             labelWidth={120}
           >
             <Form.RadioGroup
