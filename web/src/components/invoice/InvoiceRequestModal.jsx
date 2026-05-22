@@ -32,6 +32,7 @@ import { ReceiptText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, renderQuota, showError, showSuccess } from '../../helpers';
 import { getCurrencyConfig } from '../../helpers/render';
+import { translateInvoiceApiError } from './invoiceError';
 
 const { Text } = Typography;
 
@@ -167,10 +168,11 @@ const InvoiceRequestModal = ({ visible, topup, onClose, onSubmitted }) => {
         onSubmitted?.();
         onClose?.();
       } else {
-        showError(message || t('提交发票申请失败'));
+        showError(translateInvoiceApiError(message, '提交发票申请失败', t));
       }
     } catch (error) {
-      showError(error?.response?.data?.message || t('提交发票申请失败'));
+      const message = error?.response?.data?.message;
+      showError(translateInvoiceApiError(message, '提交发票申请失败', t));
     } finally {
       setSubmitting(false);
     }

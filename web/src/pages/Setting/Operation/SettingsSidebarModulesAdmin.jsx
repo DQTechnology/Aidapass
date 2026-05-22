@@ -166,7 +166,7 @@ export default function SettingsSidebarModulesAdmin(props) {
         {
           key: 'invoice',
           title: t('发票管理'),
-          description: t('充值订单开票申请'),
+          description: t('充值订单开票入口显示'),
         },
         {
           key: 'personal',
@@ -212,7 +212,7 @@ export default function SettingsSidebarModulesAdmin(props) {
       <Form.Section
         text={t('侧边栏管理（全局控制）')}
         extraText={t(
-          '全局控制侧边栏区域和功能显示，管理员隐藏的功能用户无法启用',
+          '全局控制侧边栏区域和菜单入口显示，不作为后端功能权限开关',
         )}
       >
         {sectionConfigs.map((section) => (

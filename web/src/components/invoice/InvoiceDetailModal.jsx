@@ -29,6 +29,7 @@ import {
 import { ReceiptText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { API, showError } from '../../helpers';
+import { translateInvoiceApiError } from './invoiceError';
 
 const { Text } = Typography;
 
@@ -91,12 +92,13 @@ const InvoiceDetailModal = ({ visible, invoiceId, onClose }) => {
           setInvoice(data);
         } else {
           setInvoice(null);
-          showError(message || t('加载发票详情失败'));
+          showError(translateInvoiceApiError(message, '加载发票详情失败', t));
         }
       } catch (error) {
         if (!ignored) {
           setInvoice(null);
-          showError(error?.response?.data?.message || t('加载发票详情失败'));
+          const message = error?.response?.data?.message;
+          showError(translateInvoiceApiError(message, '加载发票详情失败', t));
         }
       } finally {
         if (!ignored) {

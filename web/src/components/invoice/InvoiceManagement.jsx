@@ -37,6 +37,7 @@ import { API, renderQuota, showError, timestamp2string } from '../../helpers';
 import { getCurrencyConfig } from '../../helpers/render';
 import InvoiceDetailModal from './InvoiceDetailModal';
 import InvoiceRequestModal from './InvoiceRequestModal';
+import { translateInvoiceApiError } from './invoiceError';
 
 const { Text, Title } = Typography;
 
@@ -115,10 +116,11 @@ const InvoiceManagement = () => {
         setRows(data?.items || []);
         setTotal(data?.total || 0);
       } else {
-        showError(message || t('加载发票列表失败'));
+        showError(translateInvoiceApiError(message, '加载发票列表失败', t));
       }
     } catch (error) {
-      showError(error?.response?.data?.message || t('加载发票列表失败'));
+      const message = error?.response?.data?.message;
+      showError(translateInvoiceApiError(message, '加载发票列表失败', t));
     } finally {
       setLoading(false);
     }

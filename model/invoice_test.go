@@ -145,6 +145,13 @@ func TestValidateInvoiceCreateRequest_RejectsOverlongTextField(t *testing.T) {
 	requireInvoiceValidationErrorContains(t, req, "备注")
 }
 
+func TestValidateInvoiceCreateRequest_RejectsDisplayNameEmail(t *testing.T) {
+	req := validInvoiceCreateRequest(1)
+	req.Email = "Finance <finance@example.com>"
+
+	requireInvoiceValidationErrorContains(t, req, "接收邮箱格式不正确")
+}
+
 func TestValidateInvoiceCreateRequest_RejectsCompanyOnlyFieldsForPersonalInvoice(t *testing.T) {
 	req := validPersonalInvoiceCreateRequest(1)
 	req.TaxID = "91310000MA1K000000"

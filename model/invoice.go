@@ -272,7 +272,8 @@ func normalizeAndValidateInvoiceCreateRequest(req *InvoiceCreateRequest) error {
 	if err := validateInvoiceFieldLength(req.Email, "接收邮箱", invoiceEmailMaxLength); err != nil {
 		return err
 	}
-	if _, err := mail.ParseAddress(req.Email); err != nil {
+	parsedEmail, err := mail.ParseAddress(req.Email)
+	if err != nil || parsedEmail.Address != req.Email {
 		return errors.New("接收邮箱格式不正确")
 	}
 	if err := validateInvoiceFieldLength(req.Remark, "备注", invoiceRemarkMaxLength); err != nil {

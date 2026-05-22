@@ -283,7 +283,7 @@ const NotificationSettings = ({
         {
           key: 'invoice',
           title: t('发票管理'),
-          description: t('充值订单开票申请'),
+          description: t('充值订单开票入口显示'),
         },
         {
           key: 'personal',
