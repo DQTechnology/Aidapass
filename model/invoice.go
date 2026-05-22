@@ -3,10 +3,13 @@ package model
 import (
 	"errors"
 	"net/mail"
+	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/QuantumNous/new-api/common"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -17,6 +20,15 @@ const (
 	InvoiceTypeSpecial = "special"
 
 	InvoiceStatusSubmitted = "submitted"
+
+	invoiceBuyerNameMaxLength         = 255
+	invoiceTaxIDMaxLength             = 100
+	invoiceRegisteredAddressMaxLength = 2000
+	invoiceRegisteredPhoneMaxLength   = 100
+	invoiceBankNameMaxLength          = 255
+	invoiceBankAccountMaxLength       = 100
+	invoiceEmailMaxLength             = 255
+	invoiceRemarkMaxLength            = 2000
 )
 
 var (
@@ -103,15 +115,6 @@ func CreateInvoiceForTopUp(userID int, req InvoiceCreateRequest) (*Invoice, erro
 			return ErrInvoiceTopUpNotSuccess
 		}
 
-		var existing Invoice
-		err := tx.Where("user_id = ? AND topup_id = ?", userID, normalized.TopUpID).First(&existing).Error
-		if err == nil {
-			return ErrInvoiceAlreadyExists
-		}
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
-			return err
-		}
-
 		*invoice = Invoice{
 			UserID:            userID,
 			TopUpID:           topUp.Id,
@@ -131,7 +134,17 @@ func CreateInvoiceForTopUp(userID int, req InvoiceCreateRequest) (*Invoice, erro
 			Remark:            normalized.Remark,
 			Status:            InvoiceStatusSubmitted,
 		}
-		return tx.Create(invoice).Error
+		result := tx.Clauses(clause.OnConflict{
+			Columns:   []clause.Column{{Name: "user_id"}, {Name: "topup_id"}},
+			DoNothing: true,
+		}).Create(invoice)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return ErrInvoiceAlreadyExists
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -235,14 +248,41 @@ func normalizeAndValidateInvoiceCreateRequest(req *InvoiceCreateRequest) error {
 	if req.BuyerName == "" {
 		return errors.New("发票抬头不能为空")
 	}
+	if err := validateInvoiceFieldLength(req.BuyerName, "发票抬头", invoiceBuyerNameMaxLength); err != nil {
+		return err
+	}
+	if err := validateInvoiceFieldLength(req.TaxID, "纳税人识别号", invoiceTaxIDMaxLength); err != nil {
+		return err
+	}
+	if err := validateInvoiceFieldLength(req.RegisteredAddress, "注册地址", invoiceRegisteredAddressMaxLength); err != nil {
+		return err
+	}
+	if err := validateInvoiceFieldLength(req.RegisteredPhone, "注册电话", invoiceRegisteredPhoneMaxLength); err != nil {
+		return err
+	}
+	if err := validateInvoiceFieldLength(req.BankName, "开户行", invoiceBankNameMaxLength); err != nil {
+		return err
+	}
+	if err := validateInvoiceFieldLength(req.BankAccount, "银行账号", invoiceBankAccountMaxLength); err != nil {
+		return err
+	}
 	if req.Email == "" {
 		return errors.New("接收邮箱不能为空")
+	}
+	if err := validateInvoiceFieldLength(req.Email, "接收邮箱", invoiceEmailMaxLength); err != nil {
+		return err
 	}
 	if _, err := mail.ParseAddress(req.Email); err != nil {
 		return errors.New("接收邮箱格式不正确")
 	}
+	if err := validateInvoiceFieldLength(req.Remark, "备注", invoiceRemarkMaxLength); err != nil {
+		return err
+	}
 	if req.TitleType == InvoiceTitleTypePersonal && req.InvoiceType == InvoiceTypeSpecial {
 		return errors.New("个人抬头不能申请专票")
+	}
+	if req.TitleType == InvoiceTitleTypePersonal && hasCompanyInvoiceFields(*req) {
+		return errors.New("个人发票不能填写企业开票信息")
 	}
 	if req.TitleType == InvoiceTitleTypeCompany {
 		if req.TaxID == "" {
@@ -264,4 +304,19 @@ func normalizeAndValidateInvoiceCreateRequest(req *InvoiceCreateRequest) error {
 		}
 	}
 	return nil
+}
+
+func validateInvoiceFieldLength(value string, label string, maxLength int) error {
+	if value == "" || utf8.RuneCountInString(value) <= maxLength {
+		return nil
+	}
+	return errors.New(label + "不能超过" + strconv.Itoa(maxLength) + "个字符")
+}
+
+func hasCompanyInvoiceFields(req InvoiceCreateRequest) bool {
+	return req.TaxID != "" ||
+		req.RegisteredAddress != "" ||
+		req.RegisteredPhone != "" ||
+		req.BankName != "" ||
+		req.BankAccount != ""
 }
