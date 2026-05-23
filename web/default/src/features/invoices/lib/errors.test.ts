@@ -60,6 +60,24 @@ describe('translateInvoiceApiError', () => {
     ).toBe('Buyer Name cannot exceed 255 characters')
   })
 
+  test('email field labels normalize to the shared Email key', () => {
+    expect(
+      translateInvoiceApiError(
+        '接收邮箱不能超过255个字符',
+        'Fallback message',
+        t
+      )
+    ).toBe('Email cannot exceed 255 characters')
+
+    expect(
+      translateInvoiceApiError(
+        '鎺ユ敹閭涓嶈兘瓒呰繃255涓瓧绗?',
+        'Fallback message',
+        t
+      )
+    ).toBe('Email cannot exceed 255 characters')
+  })
+
   test('unknown messages pass through translator', () => {
     expect(
       translateInvoiceApiError('Unexpected backend error', 'Fallback message', t)

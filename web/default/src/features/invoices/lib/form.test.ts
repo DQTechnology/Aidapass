@@ -165,6 +165,38 @@ describe('invoice form helpers', () => {
     })
   })
 
+  test('trims values and keeps non-empty optional company fields for company normal payloads', () => {
+    const payload = transformInvoiceFormToPayload(
+      {
+        title_type: 'company',
+        invoice_type: 'normal',
+        buyer_name: '  Analytical Engines Ltd.  ',
+        tax_id: '  TAX-001  ',
+        registered_address: '  1 Computing Lane  ',
+        registered_phone: '  123456  ',
+        bank_name: '  Royal Bank  ',
+        bank_account: '  000111222  ',
+        email: '  billing@example.com  ',
+        remark: '  Monthly invoice  ',
+      },
+      100
+    )
+
+    expect(payload).toEqual({
+      topup_id: 100,
+      title_type: 'company',
+      invoice_type: 'normal',
+      buyer_name: 'Analytical Engines Ltd.',
+      tax_id: 'TAX-001',
+      registered_address: '1 Computing Lane',
+      registered_phone: '123456',
+      bank_name: 'Royal Bank',
+      bank_account: '000111222',
+      email: 'billing@example.com',
+      remark: 'Monthly invoice',
+    })
+  })
+
   test('trims values and includes all company fields for company special payloads', () => {
     const payload = transformInvoiceFormToPayload(
       {
@@ -179,11 +211,11 @@ describe('invoice form helpers', () => {
         email: '  billing@example.com  ',
         remark: '  Special VAT invoice  ',
       },
-      100
+      101
     )
 
     expect(payload).toEqual({
-      topup_id: 100,
+      topup_id: 101,
       title_type: 'company',
       invoice_type: 'special',
       buyer_name: 'Analytical Engines Ltd.',

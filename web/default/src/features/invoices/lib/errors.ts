@@ -40,8 +40,8 @@ const INVOICE_FIELD_LABELS: Record<string, string> = {
   '寮€鎴疯': 'Bank Name',
   '银行账号': 'Bank Account',
   '閾惰璐﹀彿': 'Bank Account',
-  '接收邮箱': 'Receiving Email',
-  '鎺ユ敹閭': 'Receiving Email',
+  '接收邮箱': 'Email',
+  '鎺ユ敹閭': 'Email',
   '备注': 'Remark',
   '澶囨敞': 'Remark',
 }
