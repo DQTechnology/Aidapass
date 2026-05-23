@@ -20,11 +20,9 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
 import {
-  type SortingState,
   type VisibilityState,
   getCoreRowModel,
   getPaginationRowModel,
-  getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table'
 import { ReceiptText } from 'lucide-react'
@@ -46,13 +44,18 @@ interface InvoicesTableProps {
   onViewInvoice: (invoiceId: number) => void
 }
 
+interface InvoicesTableData {
+  items: InvoiceTopUpRow[]
+  total: number
+  error: boolean
+}
+
 export function InvoicesTable(props: InvoicesTableProps) {
   const { t } = useTranslation()
   const columns = useInvoicesColumns({
     onRequestInvoice: props.onRequestInvoice,
     onViewInvoice: props.onViewInvoice,
   })
-  const [sorting, setSorting] = useState<SortingState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
 
   const { pagination, onPaginationChange, ensurePageInRange } = useTableUrlState(
@@ -69,29 +72,36 @@ export function InvoicesTable(props: InvoicesTableProps) {
   const page = pagination.pageIndex + 1
   const pageSize = pagination.pageSize
 
-  const { data, isLoading, isFetching } = useQuery({
+  const { data, isLoading, isFetching } = useQuery<InvoicesTableData>({
     queryKey: [INVOICES_QUERY_KEY, page, pageSize, props.refreshKey],
     queryFn: async () => {
-      const result = await listInvoices({
-        p: page,
-        page_size: pageSize,
-      })
-
-      if (!result.success) {
+      const fail = (message?: string | null): InvoicesTableData => {
         toast.error(
-          translateInvoiceApiError(
-            result.message,
-            'Failed to load invoices',
-            t
-          )
+          translateInvoiceApiError(message, 'Failed to load invoices', t)
         )
 
-        return { items: [], total: 0 }
+        return { items: [], total: 0, error: true }
       }
 
-      return {
-        items: result.data?.items || [],
-        total: result.data?.total || 0,
+      try {
+        const result = await listInvoices({
+          p: page,
+          page_size: pageSize,
+        })
+
+        if (!result.success) {
+          return fail(result.message)
+        }
+
+        return {
+          items: result.data?.items || [],
+          total: result.data?.total || 0,
+          error: false,
+        }
+      } catch (error) {
+        return fail(
+          error instanceof Error ? error.message : 'Failed to load invoices'
+        )
       }
     },
     placeholderData: (previousData) => previousData,
@@ -99,21 +109,19 @@ export function InvoicesTable(props: InvoicesTableProps) {
 
   const rows = data?.items || []
   const pageCount = Math.ceil((data?.total || 0) / pageSize)
+  const hasLoadError = data?.error ?? false
 
   const table = useReactTable({
     data: rows,
     columns,
     state: {
-      sorting,
       columnVisibility,
       pagination,
     },
-    onSortingChange: setSorting,
     onColumnVisibilityChange: setColumnVisibility,
     onPaginationChange,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
-    getSortedRowModel: getSortedRowModel(),
     manualPagination: true,
     pageCount,
   })
@@ -128,10 +136,16 @@ export function InvoicesTable(props: InvoicesTableProps) {
       columns={columns}
       isLoading={isLoading}
       isFetching={isFetching}
-      emptyTitle={t('No Invoiceable Orders Found')}
-      emptyDescription={t(
-        'Completed top-up orders that can be invoiced will appear here.'
-      )}
+      emptyTitle={
+        hasLoadError
+          ? t('Failed to load invoices')
+          : t('No Invoiceable Orders Found')
+      }
+      emptyDescription={
+        hasLoadError
+          ? t('Please refresh the page or try again later.')
+          : t('Completed top-up orders that can be invoiced will appear here.')
+      }
       emptyIcon={<ReceiptText className='size-6' />}
       toolbarProps={null}
       skeletonKeyPrefix='invoices-skeleton'

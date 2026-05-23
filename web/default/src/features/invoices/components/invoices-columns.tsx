@@ -43,6 +43,7 @@ export function useInvoicesColumns(opts: {
       {
         accessorKey: 'trade_no',
         meta: { label: t('Order Number'), mobileTitle: true },
+        enableSorting: false,
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('Order Number')} />
         ),
@@ -56,6 +57,7 @@ export function useInvoicesColumns(opts: {
       {
         accessorKey: 'money',
         meta: { label: t('Paid Amount') },
+        enableSorting: false,
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('Paid Amount')} />
         ),
@@ -69,6 +71,7 @@ export function useInvoicesColumns(opts: {
       {
         accessorKey: 'amount',
         meta: { label: t('Top-up Quota') },
+        enableSorting: false,
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('Top-up Quota')} />
         ),
@@ -92,6 +95,7 @@ export function useInvoicesColumns(opts: {
       {
         accessorKey: 'complete_time',
         meta: { label: t('Completed Time'), mobileHidden: true },
+        enableSorting: false,
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('Completed Time')} />
         ),
@@ -105,14 +109,16 @@ export function useInvoicesColumns(opts: {
       {
         id: 'invoice_status',
         accessorFn: (row) =>
-          row.invoice_applied ? row.invoice_status || '-' : 'available',
+          row.invoice_applied ? row.invoice_status || 'submitted' : 'available',
         meta: { label: t('Invoice Status'), mobileBadge: true },
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('Invoice Status')} />
         ),
         cell: ({ row }) => {
           const statusConfig = getInvoiceStatusConfig(
-            row.original.invoice_applied ? row.original.invoice_status : 'available'
+            row.original.invoice_applied
+              ? row.original.invoice_status || 'submitted'
+              : 'available'
           )
 
           return (
@@ -134,23 +140,30 @@ export function useInvoicesColumns(opts: {
         cell: ({ row }) => {
           const { invoice_applied, invoice_id } = row.original
 
-          return invoice_applied && invoice_id ? (
+          if (!invoice_applied) {
+            return (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() => opts.onRequestInvoice(row.original)}
+              >
+                <FileText className='h-3.5 w-3.5' />
+                {t('Request Invoice')}
+              </Button>
+            )
+          }
+
+          return (
             <Button
               variant='outline'
               size='sm'
-              onClick={() => opts.onViewInvoice(invoice_id)}
+              onClick={
+                invoice_id ? () => opts.onViewInvoice(invoice_id) : undefined
+              }
+              disabled={!invoice_id}
             >
               <Eye className='h-3.5 w-3.5' />
               {t('View Details')}
-            </Button>
-          ) : (
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() => opts.onRequestInvoice(row.original)}
-            >
-              <FileText className='h-3.5 w-3.5' />
-              {t('Request Invoice')}
             </Button>
           )
         },
