@@ -215,11 +215,11 @@ function InvoiceDetailContent({ invoiceId }: InvoiceDetailContentProps) {
       />
       <DetailItem
         label={t('Invoice Type')}
-        value={getInvoiceTypeLabel(data.invoice_type)}
+        value={t(getInvoiceTypeLabel(data.invoice_type))}
       />
       <DetailItem
         label={t('Title Type')}
-        value={getInvoiceTitleTypeLabel(data.title_type)}
+        value={t(getInvoiceTitleTypeLabel(data.title_type))}
       />
       <DetailItem
         label={t('Invoice Title')}

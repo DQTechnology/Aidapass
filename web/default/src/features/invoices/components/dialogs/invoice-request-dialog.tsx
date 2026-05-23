@@ -254,7 +254,7 @@ export function InvoiceRequestDialog({
                     label={t('Payment Method')}
                     value={
                       isValidTopUpRow(row)
-                        ? getPaymentMethodLabel(row.payment_method)
+                        ? t(getPaymentMethodLabel(row.payment_method))
                         : '-'
                     }
                   />
