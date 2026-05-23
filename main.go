@@ -300,6 +300,8 @@ func InitResources() error {
 	if err != nil {
 		return err
 	}
+	service.StartLogInputAsyncWriter()
+	service.StartLogInputPayloadCleanupTask()
 
 	// Initialize Redis
 	err = common.InitRedisClient()
