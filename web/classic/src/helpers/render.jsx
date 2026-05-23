@@ -70,6 +70,7 @@ import {
   Image as ImageIcon,
   CheckSquare,
   CreditCard,
+  FileText,
   Layers,
   Gift,
   User,
@@ -135,6 +136,8 @@ export function getLucideIcon(key, selected = false) {
       return <CheckSquare {...commonProps} color={iconColor} />;
     case 'topup':
       return <CreditCard {...commonProps} color={iconColor} />;
+    case 'invoice':
+      return <FileText {...commonProps} color={iconColor} />;
     case 'channel':
       return <Layers {...commonProps} color={iconColor} />;
     case 'redemption':
