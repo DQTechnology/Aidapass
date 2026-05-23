@@ -27,6 +27,27 @@ import {
 const t = (key: string, options?: Record<string, string | number>) =>
   key.replace(/\{\{(\w+)\}\}/g, (_, token) => String(options?.[token] ?? ''))
 
+function expectFirstIssuePath(
+  values: Partial<typeof INVOICE_FORM_DEFAULT_VALUES>,
+  path: string[]
+) {
+  const result = getInvoiceFormSchema(t).safeParse({
+    ...INVOICE_FORM_DEFAULT_VALUES,
+    title_type: 'company',
+    invoice_type: 'special',
+    buyer_name: 'Analytical Engines Ltd.',
+    tax_id: 'TAX-001',
+    email: 'billing@example.com',
+    ...values,
+  })
+
+  expect(result.success).toBe(false)
+  if (result.success) {
+    throw new Error('Expected schema validation to fail')
+  }
+  expect(result.error.issues[0]?.path).toEqual(path)
+}
+
 describe('invoice form helpers', () => {
   test('rejects personal special invoices and issue path is [invoice_type]', () => {
     const result = getInvoiceFormSchema(t).safeParse({
@@ -58,23 +79,35 @@ describe('invoice form helpers', () => {
     expect(result.error.issues[0]?.path).toEqual(['tax_id'])
   })
 
-  test('requires bank_name first among missing bank fields for company special after address and phone are supplied', () => {
-    const result = getInvoiceFormSchema(t).safeParse({
-      ...INVOICE_FORM_DEFAULT_VALUES,
-      title_type: 'company',
-      invoice_type: 'special',
-      buyer_name: 'Analytical Engines Ltd.',
-      tax_id: 'TAX-001',
-      registered_address: '1 Computing Lane',
-      registered_phone: '123456',
-      email: 'billing@example.com',
-    })
+  test('requires registered_address first for company special invoices', () => {
+    expectFirstIssuePath({}, ['registered_address'])
+  })
 
-    expect(result.success).toBe(false)
-    if (result.success) {
-      throw new Error('Expected schema validation to fail')
-    }
-    expect(result.error.issues[0]?.path).toEqual(['bank_name'])
+  test('requires registered_phone after registered_address is supplied for company special invoices', () => {
+    expectFirstIssuePath({ registered_address: '1 Computing Lane' }, [
+      'registered_phone',
+    ])
+  })
+
+  test('requires bank_name after address and phone are supplied for company special invoices', () => {
+    expectFirstIssuePath(
+      {
+        registered_address: '1 Computing Lane',
+        registered_phone: '123456',
+      },
+      ['bank_name']
+    )
+  })
+
+  test('requires bank_account after address, phone, and bank_name are supplied for company special invoices', () => {
+    expectFirstIssuePath(
+      {
+        registered_address: '1 Computing Lane',
+        registered_phone: '123456',
+        bank_name: 'Royal Bank',
+      },
+      ['bank_account']
+    )
   })
 
   test('trims values and strips company-only fields for personal payload', () => {
