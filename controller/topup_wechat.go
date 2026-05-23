@@ -77,13 +77,14 @@ func RequestWeChatNativeTopUp(c *gin.Context) {
 	}
 
 	topUp := &model.TopUp{
-		UserId:        userID,
-		Amount:        amount,
-		Money:         payMoney,
-		TradeNo:       tradeNo,
-		PaymentMethod: model.PaymentMethodWxpay,
-		CreateTime:    createTime.Unix(),
-		Status:        common.TopUpStatusPending,
+		UserId:          userID,
+		Amount:          amount,
+		Money:           payMoney,
+		TradeNo:         tradeNo,
+		PaymentMethod:   model.PaymentMethodWxpay,
+		PaymentProvider: model.PaymentMethodWxpay,
+		CreateTime:      createTime.Unix(),
+		Status:          common.TopUpStatusPending,
 		ProviderPayload: common.GetJsonString(map[string]string{
 			"provider": setting.PaymentProviderModeWeChatNativeV2,
 		}),

@@ -24,12 +24,16 @@ func setupImageTaskSubmitTestDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	require.NoError(t, err)
 
+	originalDB := model.DB
+	originalLogDB := model.LOG_DB
 	model.DB = db
 	model.LOG_DB = db
 
 	require.NoError(t, db.AutoMigrate(&model.ImageTask{}))
 
 	t.Cleanup(func() {
+		model.DB = originalDB
+		model.LOG_DB = originalLogDB
 		sqlDB, err := db.DB()
 		if err == nil {
 			_ = sqlDB.Close()

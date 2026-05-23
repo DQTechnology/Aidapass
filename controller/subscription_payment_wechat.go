@@ -82,6 +82,7 @@ func SubscriptionRequestWeChatNative(c *gin.Context) {
 		Money:           plan.PriceAmount,
 		TradeNo:         tradeNo,
 		PaymentMethod:   model.PaymentMethodWxpay,
+		PaymentProvider: model.PaymentMethodWxpay,
 		CreateTime:      createTime.Unix(),
 		Status:          common.TopUpStatusPending,
 		ProviderPayload: weChatProviderPayload,

@@ -137,6 +137,29 @@ func TestTokenAuthAcceptsBasicCredentialBackedToken(t *testing.T) {
 	}
 }
 
+func TestTokenAuthBasicUsesStoredCredentialPasswordWithoutRecovery(t *testing.T) {
+	db := setupAuthTestDB(t)
+	user := seedAuthTestUser(t, db, 1)
+	token, credential := seedAuthTestToken(t, db, user.Id, true)
+
+	token.Password = "stored-secret-not-recoverable"
+	if err := db.Model(token).Select("password").Updates(token).Error; err != nil {
+		t.Fatalf("failed to update stored credential password: %v", err)
+	}
+
+	ctx, recorder := newAuthTestContext(http.MethodPost, "/v1/chat/completions")
+	ctx.Request.Header.Set("Authorization", basicHeaderValue(credential.Username, token.Password))
+
+	TokenAuth()(ctx)
+
+	if ctx.IsAborted() {
+		t.Fatalf("expected Basic auth to use stored password directly, got status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	if got := ctx.GetString("token_key"); got != token.Key {
+		t.Fatalf("expected token key %q, got %q", token.Key, got)
+	}
+}
+
 func TestTokenAuthRejectsBasicForKeyOnlyToken(t *testing.T) {
 	db := setupAuthTestDB(t)
 	user := seedAuthTestUser(t, db, 1)

@@ -121,25 +121,32 @@ func GetLogInputPayloadByRequestID(requestID string) (*LogInputPayload, error) {
 }
 
 func DeleteExpiredLogInputPayloads(ctx context.Context, targetTimestamp int64, limit int) (int64, error) {
-	var total int64
-
-	for {
-		if ctx != nil && ctx.Err() != nil {
-			return total, ctx.Err()
-		}
-
-		result := LOG_DB.Where("expires_at <= ?", targetTimestamp).Limit(limit).Delete(&LogInputPayload{})
-		if result.Error != nil {
-			return total, result.Error
-		}
-
-		total += result.RowsAffected
-		if result.RowsAffected < int64(limit) {
-			break
-		}
+	if limit <= 0 {
+		return 0, nil
 	}
 
-	return total, nil
+	db := LOG_DB
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return 0, err
+		}
+		db = db.WithContext(ctx)
+	}
+
+	var ids []int
+	if err := db.Model(&LogInputPayload{}).
+		Where("expires_at <= ?", targetTimestamp).
+		Order("id ASC").
+		Limit(limit).
+		Pluck("id", &ids).Error; err != nil {
+		return 0, err
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+
+	result := db.Where("id IN ?", ids).Delete(&LogInputPayload{})
+	return result.RowsAffected, result.Error
 }
 
 func (payload *LogInputPayload) DecodePayloadBytes() ([]byte, error) {

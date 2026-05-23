@@ -20,8 +20,26 @@ type optionResponseItem struct {
 	Value string `json:"value"`
 }
 
+func snapshotOptionMapForTest(t *testing.T) {
+	t.Helper()
+
+	common.OptionMapRWMutex.RLock()
+	original := make(map[string]string, len(common.OptionMap))
+	for key, value := range common.OptionMap {
+		original[key] = value
+	}
+	common.OptionMapRWMutex.RUnlock()
+
+	t.Cleanup(func() {
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap = original
+		common.OptionMapRWMutex.Unlock()
+	})
+}
+
 func TestGetOptionsIncludesTokenCredentialModeOption(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	snapshotOptionMapForTest(t)
 
 	original := operation_setting.GetTokenSetting().UsernamePasswordModeEnabled
 	operation_setting.GetTokenSetting().UsernamePasswordModeEnabled = true
@@ -68,6 +86,7 @@ func TestGetOptionsIncludesTokenCredentialModeOption(t *testing.T) {
 
 func TestGetOptionsIncludesWeChatProviderModeAndAppID(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	snapshotOptionMapForTest(t)
 
 	db, err := gorm.Open(sqlite.Open("file:option_test_wechat?mode=memory&cache=shared"), &gorm.Config{})
 	if err != nil {
@@ -140,6 +159,7 @@ func TestGetOptionsIncludesWeChatProviderModeAndAppID(t *testing.T) {
 
 func TestGetOptionsNormalizesPaymentProviderMode(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	snapshotOptionMapForTest(t)
 
 	testCases := []struct {
 		name  string

@@ -11,7 +11,6 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/setting"
-	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stripe/stripe-go/v81"
 	"github.com/stripe/stripe-go/v81/checkout/session"
@@ -25,6 +24,10 @@ type SubscriptionStripePayRequest struct {
 var createSubscriptionStripeCheckout = genStripeSubscriptionLink
 
 func SubscriptionRequestStripePay(c *gin.Context) {
+	if !requirePaymentCompliance(c) {
+		return
+	}
+
 	var req SubscriptionStripePayRequest
 	if err := c.ShouldBindJSON(&req); err != nil || req.PlanId <= 0 {
 		common.ApiErrorMsg(c, "閸欏倹鏆熼柨娆掝嚖")
@@ -77,13 +80,14 @@ func SubscriptionRequestStripePay(c *gin.Context) {
 	referenceID := "sub_ref_" + common.Sha1([]byte(reference))
 
 	order := &model.SubscriptionOrder{
-		UserId:        userID,
-		PlanId:        plan.Id,
-		Money:         plan.PriceAmount,
-		TradeNo:       referenceID,
-		PaymentMethod: model.PaymentMethodStripe,
-		CreateTime:    time.Now().Unix(),
-		Status:        common.TopUpStatusPending,
+		UserId:          userID,
+		PlanId:          plan.Id,
+		Money:           plan.PriceAmount,
+		TradeNo:         referenceID,
+		PaymentMethod:   model.PaymentMethodStripe,
+		PaymentProvider: model.PaymentProviderStripe,
+		CreateTime:      time.Now().Unix(),
+		Status:          common.TopUpStatusPending,
 	}
 	if err := model.CreatePendingSubscriptionOrderUnderCap(order, plan); err != nil {
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "閸掓稑缂撶拋銏犲礋婢惰精瑙?"})
@@ -92,7 +96,7 @@ func SubscriptionRequestStripePay(c *gin.Context) {
 
 	payLink, err := createSubscriptionStripeCheckout(referenceID, user.StripeCustomer, user.Email, plan.StripePriceId)
 	if err != nil {
-		_ = model.ExpireSubscriptionOrder(referenceID, model.PaymentMethodStripe)
+		_ = model.ExpireSubscriptionOrder(referenceID, model.PaymentProviderStripe)
 		logger.LogError(c.Request.Context(), fmt.Sprintf("Stripe 鐠併垽妲勯弨顖欑帛闁剧偓甯撮崚娑樼紦婢惰精瑙?trade_no=%s plan_id=%d error=%q", referenceID, plan.Id, err.Error()))
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "閹峰鎹ｉ弨顖欑帛婢惰精瑙?"})
 		return
@@ -111,8 +115,8 @@ func genStripeSubscriptionLink(referenceID string, customerID string, email stri
 
 	params := &stripe.CheckoutSessionParams{
 		ClientReferenceID: stripe.String(referenceID),
-		SuccessURL:        stripe.String(system_setting.ServerAddress + "/console/topup"),
-		CancelURL:         stripe.String(system_setting.ServerAddress + "/console/topup"),
+		SuccessURL:        stripe.String(paymentReturnPath("/console/topup")),
+		CancelURL:         stripe.String(paymentReturnPath("/console/topup")),
 		LineItems: []*stripe.CheckoutSessionLineItemParams{
 			{
 				Price:    stripe.String(priceID),

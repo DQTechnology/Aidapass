@@ -303,6 +303,23 @@ func GetTokenByKey(key string, fromDB bool) (token *Token, err error) {
 	return token, err
 }
 
+func GetTokenByCredentialUsername(username string) (*Token, error) {
+	if username == "" {
+		return nil, ErrTokenInvalid
+	}
+	var tokens []Token
+	err := DB.Where("username = ? AND credential_type = ?", username, common.TokenCredentialTypeV1).
+		Limit(2).
+		Find(&tokens).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(tokens) != 1 {
+		return nil, ErrTokenInvalid
+	}
+	return &tokens[0], nil
+}
+
 func (token *Token) Insert() error {
 	var err error
 	err = DB.Create(token).Error

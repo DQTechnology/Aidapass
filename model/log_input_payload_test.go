@@ -23,12 +23,16 @@ func setupLogInputPayloadTestDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	require.NoError(t, err)
 
+	originalDB := DB
+	originalLogDB := LOG_DB
 	DB = db
 	LOG_DB = db
 
 	require.NoError(t, db.AutoMigrate(&Log{}, &LogInputPayload{}))
 
 	t.Cleanup(func() {
+		DB = originalDB
+		LOG_DB = originalLogDB
 		sqlDB, err := db.DB()
 		if err == nil {
 			_ = sqlDB.Close()
@@ -199,4 +203,28 @@ func TestDeleteExpiredLogInputPayloads_DeletesOnlyExpiredRows(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, stillThere)
 	assert.Equal(t, "req-active", stillThere.RequestId)
+}
+
+func TestDeleteExpiredLogInputPayloads_RespectsBatchLimit(t *testing.T) {
+	setupLogInputPayloadTestDB(t)
+
+	now := time.Now().Unix()
+	for i := 0; i < 5; i++ {
+		require.NoError(t, LOG_DB.Create(&LogInputPayload{
+			RequestId:     "req-expired-limit-" + string(rune('a'+i)),
+			CreatedAt:     now - 1000,
+			ExpiresAt:     now - 1,
+			CaptureStatus: LogInputPayloadStatusCaptured,
+		}).Error)
+	}
+
+	deleted, err := DeleteExpiredLogInputPayloads(context.Background(), now, 3)
+	require.NoError(t, err)
+	assert.EqualValues(t, 3, deleted)
+
+	var remainingExpired int64
+	require.NoError(t, LOG_DB.Model(&LogInputPayload{}).
+		Where("expires_at <= ?", now).
+		Count(&remainingExpired).Error)
+	assert.EqualValues(t, 2, remainingExpired)
 }

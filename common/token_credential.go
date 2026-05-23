@@ -1,9 +1,9 @@
 package common
 
 import (
-	crand "crypto/rand"
 	"crypto/aes"
 	"crypto/cipher"
+	crand "crypto/rand"
 	"encoding/base32"
 	"encoding/base64"
 	"errors"

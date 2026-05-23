@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -28,11 +27,15 @@ func setupImageTaskControllerTestDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open("file:image_task_controller_test?mode=memory&cache=shared"), &gorm.Config{})
 	require.NoError(t, err)
 
+	originalDB := model.DB
+	originalLogDB := model.LOG_DB
 	model.DB = db
 	model.LOG_DB = db
 	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.ImageTask{}))
 
 	t.Cleanup(func() {
+		model.DB = originalDB
+		model.LOG_DB = originalLogDB
 		sqlDB, err := db.DB()
 		if err == nil {
 			_ = sqlDB.Close()
@@ -82,7 +85,7 @@ func TestGetImageTaskStatus_ReturnsNormalizedPayload(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	var payload map[string]any
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &payload))
+	require.NoError(t, common.Unmarshal(rec.Body.Bytes(), &payload))
 	assert.Equal(t, "task_controller_1", payload["task_id"])
 	assert.Equal(t, "submitted", payload["status"])
 }
