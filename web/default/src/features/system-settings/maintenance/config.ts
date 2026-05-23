@@ -24,9 +24,11 @@ export type HeaderNavAccessConfig = {
 export type HeaderNavModulesConfig = {
   home: boolean
   console: boolean
+  agents: boolean
   pricing: HeaderNavAccessConfig
   rankings: HeaderNavAccessConfig
   docs: boolean
+  configGuide: boolean
   about: boolean
   [key: string]: boolean | HeaderNavAccessConfig
 }
@@ -41,6 +43,7 @@ export type SidebarModulesAdminConfig = Record<string, SidebarSectionConfig>
 export const HEADER_NAV_DEFAULT: HeaderNavModulesConfig = {
   home: true,
   console: true,
+  agents: true,
   pricing: {
     enabled: true,
     requireAuth: false,
@@ -50,6 +53,7 @@ export const HEADER_NAV_DEFAULT: HeaderNavModulesConfig = {
     requireAuth: false,
   },
   docs: true,
+  configGuide: true,
   about: true,
 }
 

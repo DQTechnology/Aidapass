@@ -3679,6 +3679,23 @@
     "并确认自行承担部署": "confirm that I bear legal responsibility arising from deployment",
     "运营和收费行为产生的法律责任": "operation and charging behavior",
     "，": ", ",
-    "、": ", "
+    "、": ", ",
+    "智能体下载": "Téléchargement d’agents",
+    "智能体下载内容": "Contenu de téléchargement des agents",
+    "智能体下载内容更新失败": "Échec de la mise à jour du contenu de téléchargement des agents",
+    "智能体下载内容已更新": "Contenu de téléchargement des agents mis à jour",
+    "设置智能体下载内容": "Définir le contenu de téléchargement des agents",
+    "管理员暂未设置任何智能体下载内容": "L’administrateur n’a configuré aucun contenu de téléchargement des agents",
+    "加载智能体下载内容失败...": "Échec du chargement du contenu de téléchargement des agents...",
+    "在此输入智能体下载内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Saisissez ici le contenu de téléchargement des agents. Markdown et HTML sont pris en charge. Vous pouvez aussi saisir du HTML iframe pour intégrer une page externe.",
+    "展示管理员配置的智能体下载内容": "Afficher le contenu de téléchargement des agents configuré par l’administrateur",
+    "配置说明内容": "Contenu des instructions de configuration",
+    "配置说明内容更新失败": "Échec de la mise à jour du contenu des instructions de configuration",
+    "配置说明内容已更新": "Contenu des instructions de configuration mis à jour",
+    "设置配置说明内容": "Définir le contenu des instructions de configuration",
+    "管理员暂未设置任何配置说明内容": "L’administrateur n’a configuré aucun contenu d’instructions de configuration",
+    "加载配置说明内容失败...": "Échec du chargement du contenu des instructions de configuration...",
+    "在此输入配置说明内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Saisissez ici le contenu des instructions de configuration. Markdown et HTML sont pris en charge. Vous pouvez aussi saisir du HTML iframe pour intégrer une page externe.",
+    "展示管理员配置的配置说明内容": "Afficher le contenu des instructions de configuration configuré par l’administrateur"
   }
 }

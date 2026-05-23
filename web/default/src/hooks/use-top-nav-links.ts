@@ -19,8 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/stores/auth-store'
-import { useStatus } from '@/hooks/use-status'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
+import { useStatus } from '@/hooks/use-status'
 
 export type TopNavLink = {
   title: string
@@ -36,9 +36,11 @@ export type TopNavLink = {
  * {
  *   home: true,
  *   console: true,
+ *   agents: true,
  *   pricing: { enabled: true, requireAuth: false },
  *   rankings: { enabled: true, requireAuth: false },
  *   docs: true,
+ *   configGuide: true,
  *   about: true
  * }
  */
@@ -71,6 +73,11 @@ export function useTopNavLinks(): TopNavLink[] {
     links.push({ title: t('Console'), href: '/dashboard' })
   }
 
+  // Agent Download
+  if (modules?.agents !== false) {
+    links.push({ title: t('Agent Download'), href: '/agents' })
+  }
+
   // Pricing
   const pricing = modules?.pricing
   if (pricing && typeof pricing === 'object' && pricing.enabled) {
@@ -92,6 +99,11 @@ export function useTopNavLinks(): TopNavLink[] {
     } else {
       links.push({ title: t('Docs'), href: '/docs' })
     }
+  }
+
+  // Configuration Guide
+  if (modules?.configGuide !== false) {
+    links.push({ title: t('Configuration Guide'), href: '/config-guide' })
   }
 
   // About

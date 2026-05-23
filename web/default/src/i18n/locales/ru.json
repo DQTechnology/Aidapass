@@ -1778,7 +1778,7 @@
     "footer.columns.related.links.oneApi": "Один API",
     "footer.columns.related.title": "Связанные проекты",
     "footer.defaultCopyright": "Все права защищены.",
-    "footer.new\u0061pi.projectAttributionSuffix": "Все права защищены. Разработано участниками проекта.",
+    "footer.newapi.projectAttributionSuffix": "Все права защищены. Разработано участниками проекта.",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "Для каналов, добавленных после 10 мая 2025 г., не нужно удалять \".\" из имён моделей при развёртывании",
     "For private deployments, format: https://fastgpt.run/api/openapi": "Для частных развертываний, формат: https://fastgpt.run/api/openapi",
     "Force a syntactically valid JSON response": "Принудительно возвращать синтаксически корректный JSON",
@@ -4486,6 +4486,23 @@
     "Zero retention": "Без хранения данных",
     "Zhipu": "Zhipu",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Agent Download": "Скачивание агентов",
+    "Configuration Guide": "Руководство по настройке",
+    "Agent Download Content": "Содержимое страницы скачивания агентов",
+    "Configuration Guide Content": "Содержимое руководства по настройке",
+    "Enter agent download content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.": "Введите здесь содержимое страницы скачивания агентов. Поддерживаются Markdown и HTML. Также можно указать HTML iframe для встраивания внешней страницы.",
+    "Enter configuration guide content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.": "Введите здесь содержимое руководства по настройке. Поддерживаются Markdown и HTML. Также можно указать HTML iframe для встраивания внешней страницы.",
+    "Content displayed on the Agent Download page (supports Markdown, HTML, or an HTTPS URL)": "Содержимое страницы скачивания агентов (поддерживаются Markdown, HTML или HTTPS URL)",
+    "Content displayed on the Configuration Guide page (supports Markdown, HTML, or an HTTPS URL)": "Содержимое страницы руководства по настройке (поддерживаются Markdown, HTML или HTTPS URL)",
+    "Show agent download content configured by the administrator.": "Показывать содержимое страницы скачивания агентов, настроенное администратором.",
+    "Show configuration guide content configured by the administrator.": "Показывать содержимое руководства по настройке, настроенное администратором.",
+    "No Agent Download Content Set": "Содержимое страницы скачивания агентов не задано",
+    "No Configuration Guide Content Set": "Содержимое руководства по настройке не задано",
+    "The administrator has not configured any agent download content yet. You can set it in the settings page, supporting Markdown, HTML, or URL.": "Администратор пока не настроил содержимое страницы скачивания агентов. Его можно задать на странице настроек; поддерживаются Markdown, HTML или URL.",
+    "The administrator has not configured any configuration guide content yet. You can set it in the settings page, supporting Markdown, HTML, or URL.": "Администратор пока не настроил содержимое руководства по настройке. Его можно задать на странице настроек; поддерживаются Markdown, HTML или URL.",
+    "Failed to load agent download content": "Не удалось загрузить содержимое страницы скачивания агентов",
+    "Failed to load configuration guide content": "Не удалось загрузить содержимое руководства по настройке",
+    "Please try again later or contact the administrator.": "Повторите попытку позже или обратитесь к администратору."
   }
 }

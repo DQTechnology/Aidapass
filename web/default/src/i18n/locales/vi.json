@@ -1778,7 +1778,7 @@
     "footer.columns.related.links.oneApi": "One API",
     "footer.columns.related.title": "Các Dự Án Liên Quan",
     "footer.defaultCopyright": "Bản quyền được bảo lưu.",
-    "footer.new\u0061pi.projectAttributionSuffix": "Bản quyền được bảo lưu. Được thiết kế và phát triển bởi các cộng tác viên dự án.",
+    "footer.newapi.projectAttributionSuffix": "Bản quyền được bảo lưu. Được thiết kế và phát triển bởi các cộng tác viên dự án.",
     "For channels added after May 10, 2025, no need to remove \".\" from model names during deployment": "Đối với các kênh được thêm sau ngày 10 tháng 5 năm 2025, không cần loại bỏ \".\" khỏi tên mô hình trong quá trình triển khai",
     "For private deployments, format: https://fastgpt.run/api/openapi": "Đối với các triển khai riêng tư, định dạng: https://fastgpt.run/api/openapi",
     "Force a syntactically valid JSON response": "Buộc phản hồi JSON hợp lệ về cú pháp",
@@ -4486,6 +4486,23 @@
     "Zero retention": "Không lưu dữ liệu",
     "Zhipu": "Zhipu",
     "Zhipu V4": "Zhipu V4",
-    "Zoom": "Zoom"
+    "Zoom": "Zoom",
+    "Agent Download": "Tải tác nhân",
+    "Configuration Guide": "Hướng dẫn cấu hình",
+    "Agent Download Content": "Nội dung tải tác nhân",
+    "Configuration Guide Content": "Nội dung hướng dẫn cấu hình",
+    "Enter agent download content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.": "Nhập nội dung tải tác nhân tại đây. Hỗ trợ Markdown và HTML. Bạn cũng có thể nhập HTML iframe để nhúng trang bên ngoài.",
+    "Enter configuration guide content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.": "Nhập nội dung hướng dẫn cấu hình tại đây. Hỗ trợ Markdown và HTML. Bạn cũng có thể nhập HTML iframe để nhúng trang bên ngoài.",
+    "Content displayed on the Agent Download page (supports Markdown, HTML, or an HTTPS URL)": "Nội dung hiển thị trên trang tải tác nhân (hỗ trợ Markdown, HTML hoặc URL HTTPS)",
+    "Content displayed on the Configuration Guide page (supports Markdown, HTML, or an HTTPS URL)": "Nội dung hiển thị trên trang hướng dẫn cấu hình (hỗ trợ Markdown, HTML hoặc URL HTTPS)",
+    "Show agent download content configured by the administrator.": "Hiển thị nội dung tải tác nhân do quản trị viên cấu hình.",
+    "Show configuration guide content configured by the administrator.": "Hiển thị nội dung hướng dẫn cấu hình do quản trị viên cấu hình.",
+    "No Agent Download Content Set": "Chưa thiết lập nội dung tải tác nhân",
+    "No Configuration Guide Content Set": "Chưa thiết lập nội dung hướng dẫn cấu hình",
+    "The administrator has not configured any agent download content yet. You can set it in the settings page, supporting Markdown, HTML, or URL.": "Quản trị viên chưa cấu hình nội dung tải tác nhân nào. Bạn có thể thiết lập trong trang cài đặt, hỗ trợ Markdown, HTML hoặc URL.",
+    "The administrator has not configured any configuration guide content yet. You can set it in the settings page, supporting Markdown, HTML, or URL.": "Quản trị viên chưa cấu hình nội dung hướng dẫn cấu hình nào. Bạn có thể thiết lập trong trang cài đặt, hỗ trợ Markdown, HTML hoặc URL.",
+    "Failed to load agent download content": "Tải nội dung tải tác nhân thất bại",
+    "Failed to load configuration guide content": "Tải nội dung hướng dẫn cấu hình thất bại",
+    "Please try again later or contact the administrator.": "Vui lòng thử lại sau hoặc liên hệ quản trị viên."
   }
 }

@@ -57,6 +57,8 @@ const _systemInfoSchema = z.object({
   Footer: z.string().optional(),
   About: z.string().optional(),
   HomePageContent: z.string().optional(),
+  AgentSquareContent: z.string().optional(),
+  ConfigGuideContent: z.string().optional(),
   legal: z.object({
     user_agreement: z.string().optional(),
     privacy_policy: z.string().optional(),
@@ -89,6 +91,8 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
     Footer: normalizeValue(defaultValues.Footer),
     About: normalizeValue(defaultValues.About),
     HomePageContent: normalizeValue(defaultValues.HomePageContent),
+    AgentSquareContent: normalizeValue(defaultValues.AgentSquareContent),
+    ConfigGuideContent: normalizeValue(defaultValues.ConfigGuideContent),
     legal: {
       user_agreement: normalizeValue(defaultValues.legal?.user_agreement),
       privacy_policy: normalizeValue(defaultValues.legal?.privacy_policy),
@@ -107,6 +111,8 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
     Footer: z.string().optional(),
     About: z.string().optional(),
     HomePageContent: z.string().optional(),
+    AgentSquareContent: z.string().optional(),
+    ConfigGuideContent: z.string().optional(),
     legal: z.object({
       user_agreement: z.string().optional(),
       privacy_policy: z.string().optional(),
@@ -308,6 +314,56 @@ export function SystemInfoSection({ defaultValues }: SystemInfoSectionProps) {
                   <FormDescription>
                     {t(
                       'Content displayed on the home page (supports Markdown)'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='AgentSquareContent'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Agent Download Content')}</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder={t(
+                        'Enter agent download content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.'
+                      )}
+                      rows={6}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Content displayed on the Agent Download page (supports Markdown, HTML, or an HTTPS URL)'
+                    )}
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name='ConfigGuideContent'
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>{t('Configuration Guide Content')}</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder={t(
+                        'Enter configuration guide content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.'
+                      )}
+                      rows={6}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormDescription>
+                    {t(
+                      'Content displayed on the Configuration Guide page (supports Markdown, HTML, or an HTTPS URL)'
                     )}
                   </FormDescription>
                   <FormMessage />

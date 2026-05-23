@@ -43,11 +43,13 @@ import {
 const headerNavSchema = z.object({
   home: z.boolean(),
   console: z.boolean(),
+  agents: z.boolean(),
   pricingEnabled: z.boolean(),
   pricingRequireAuth: z.boolean(),
   rankingsEnabled: z.boolean(),
   rankingsRequireAuth: z.boolean(),
   docs: z.boolean(),
+  configGuide: z.boolean(),
   about: z.boolean(),
 })
 
@@ -65,6 +67,10 @@ const toFormValues = (config: HeaderNavModulesConfig): HeaderNavFormValues => ({
     config.console === undefined
       ? HEADER_NAV_DEFAULT.console
       : Boolean(config.console),
+  agents:
+    config.agents === undefined
+      ? HEADER_NAV_DEFAULT.agents
+      : Boolean(config.agents),
   pricingEnabled:
     config.pricing?.enabled === undefined
       ? HEADER_NAV_DEFAULT.pricing.enabled
@@ -83,6 +89,10 @@ const toFormValues = (config: HeaderNavModulesConfig): HeaderNavFormValues => ({
       : Boolean(config.rankings.requireAuth),
   docs:
     config.docs === undefined ? HEADER_NAV_DEFAULT.docs : Boolean(config.docs),
+  configGuide:
+    config.configGuide === undefined
+      ? HEADER_NAV_DEFAULT.configGuide
+      : Boolean(config.configGuide),
   about:
     config.about === undefined
       ? HEADER_NAV_DEFAULT.about
@@ -111,7 +121,9 @@ export function HeaderNavigationSection({
       ...config,
       home: values.home,
       console: values.console,
+      agents: values.agents,
       docs: values.docs,
+      configGuide: values.configGuide,
       about: values.about,
       pricing: {
         ...(config.pricing ?? HEADER_NAV_DEFAULT.pricing),
@@ -156,9 +168,23 @@ export function HeaderNavigationSection({
       description: t('User dashboard and quota controls.'),
     },
     {
+      key: 'agents',
+      title: t('Agent Download'),
+      description: t(
+        'Show agent download content configured by the administrator.'
+      ),
+    },
+    {
       key: 'docs',
       title: t('Docs'),
       description: t('Documentation or external knowledge base.'),
+    },
+    {
+      key: 'configGuide',
+      title: t('Configuration Guide'),
+      description: t(
+        'Show configuration guide content configured by the administrator.'
+      ),
     },
     {
       key: 'about',

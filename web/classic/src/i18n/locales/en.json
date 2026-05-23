@@ -3825,6 +3825,23 @@
     "并确认自行承担部署": "confirm that I bear legal responsibility arising from deployment",
     "运营和收费行为产生的法律责任": "operation and charging behavior",
     "，": ", ",
-    "、": ", "
+    "、": ", ",
+    "智能体下载": "Agent Download",
+    "智能体下载内容": "Agent download content",
+    "智能体下载内容更新失败": "Failed to update agent download content",
+    "智能体下载内容已更新": "Agent download content updated",
+    "设置智能体下载内容": "Set agent download content",
+    "管理员暂未设置任何智能体下载内容": "The administrator has not configured any agent download content",
+    "加载智能体下载内容失败...": "Failed to load agent download content...",
+    "在此输入智能体下载内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Enter agent download content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.",
+    "展示管理员配置的智能体下载内容": "Show agent download content configured by the administrator",
+    "配置说明内容": "Configuration guide content",
+    "配置说明内容更新失败": "Failed to update configuration guide content",
+    "配置说明内容已更新": "Configuration guide content updated",
+    "设置配置说明内容": "Set configuration guide content",
+    "管理员暂未设置任何配置说明内容": "The administrator has not configured any configuration guide content",
+    "加载配置说明内容失败...": "Failed to load configuration guide content...",
+    "在此输入配置说明内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Enter configuration guide content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.",
+    "展示管理员配置的配置说明内容": "Show configuration guide content configured by the administrator"
   }
 }

@@ -22,10 +22,29 @@ export const STATIC_I18N_KEYS = [
   // Header navigation
   'Home',
   'Console',
+  'Agent Download',
   'Model Square',
   'Rankings',
   'Docs',
+  'Configuration Guide',
   'About',
+
+  // Custom content pages
+  'Agent Download Content',
+  'Configuration Guide Content',
+  'Enter agent download content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.',
+  'Enter configuration guide content here. Markdown and HTML are supported. You can also enter iframe HTML to embed an external page.',
+  'Content displayed on the Agent Download page (supports Markdown, HTML, or an HTTPS URL)',
+  'Content displayed on the Configuration Guide page (supports Markdown, HTML, or an HTTPS URL)',
+  'Show agent download content configured by the administrator.',
+  'Show configuration guide content configured by the administrator.',
+  'No Agent Download Content Set',
+  'No Configuration Guide Content Set',
+  'The administrator has not configured any agent download content yet. You can set it in the settings page, supporting Markdown, HTML, or URL.',
+  'The administrator has not configured any configuration guide content yet. You can set it in the settings page, supporting Markdown, HTML, or URL.',
+  'Failed to load agent download content',
+  'Failed to load configuration guide content',
+  'Please try again later or contact the administrator.',
 
   // Workspace
   'System Settings',

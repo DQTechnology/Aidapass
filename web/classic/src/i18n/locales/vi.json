@@ -4213,6 +4213,23 @@
     "并确认自行承担部署": "confirm that I bear legal responsibility arising from deployment",
     "运营和收费行为产生的法律责任": "operation and charging behavior",
     "，": ", ",
-    "、": ", "
+    "、": ", ",
+    "智能体下载": "Tải tác nhân",
+    "智能体下载内容": "Nội dung tải tác nhân",
+    "智能体下载内容更新失败": "Cập nhật nội dung tải tác nhân thất bại",
+    "智能体下载内容已更新": "Đã cập nhật nội dung tải tác nhân",
+    "设置智能体下载内容": "Thiết lập nội dung tải tác nhân",
+    "管理员暂未设置任何智能体下载内容": "Quản trị viên chưa thiết lập nội dung tải tác nhân nào",
+    "加载智能体下载内容失败...": "Tải nội dung tải tác nhân thất bại...",
+    "在此输入智能体下载内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Nhập nội dung tải tác nhân tại đây. Hỗ trợ mã Markdown và HTML. Bạn cũng có thể nhập HTML iframe để nhúng trang bên ngoài.",
+    "展示管理员配置的智能体下载内容": "Hiển thị nội dung tải tác nhân do quản trị viên cấu hình",
+    "配置说明内容": "Nội dung hướng dẫn cấu hình",
+    "配置说明内容更新失败": "Cập nhật nội dung hướng dẫn cấu hình thất bại",
+    "配置说明内容已更新": "Đã cập nhật nội dung hướng dẫn cấu hình",
+    "设置配置说明内容": "Thiết lập nội dung hướng dẫn cấu hình",
+    "管理员暂未设置任何配置说明内容": "Quản trị viên chưa thiết lập nội dung hướng dẫn cấu hình nào",
+    "加载配置说明内容失败...": "Tải nội dung hướng dẫn cấu hình thất bại...",
+    "在此输入配置说明内容，支持 Markdown & HTML 代码。也可以填写 iframe HTML 用于嵌入外部页面": "Nhập nội dung hướng dẫn cấu hình tại đây. Hỗ trợ mã Markdown và HTML. Bạn cũng có thể nhập HTML iframe để nhúng trang bên ngoài.",
+    "展示管理员配置的配置说明内容": "Hiển thị nội dung hướng dẫn cấu hình do quản trị viên cấu hình"
   }
 }
