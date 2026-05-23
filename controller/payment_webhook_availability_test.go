@@ -172,6 +172,8 @@ func TestEpayWebhookEnabledRequiresTopUpAndWebhookConfig(t *testing.T) {
 }
 
 func TestEpayWebhookEnabledFallsBackToEpayForBlankOrInvalidProviderMode(t *testing.T) {
+	confirmPaymentComplianceForTest(t)
+
 	originalProviderMode := setting.PaymentProviderMode
 	originalPayAddress := operation_setting.PayAddress
 	originalEpayID := operation_setting.EpayId

@@ -28,11 +28,11 @@ var purchaseSubscriptionEpay = func(client *epay.Client, args *epay.PurchaseArgs
 }
 
 func SubscriptionRequestEpay(c *gin.Context) {
-	if setting.GetPaymentProviderMode() == setting.PaymentProviderModeWeChatNativeV2 {
-		SubscriptionRequestWeChatNative(c)
+	if !requirePaymentCompliance(c) {
 		return
 	}
-	if !requirePaymentCompliance(c) {
+	if setting.GetPaymentProviderMode() == setting.PaymentProviderModeWeChatNativeV2 {
+		SubscriptionRequestWeChatNative(c)
 		return
 	}
 

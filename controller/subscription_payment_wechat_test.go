@@ -15,6 +15,7 @@ import (
 
 	"github.com/Calcium-Ion/go-epay/epay"
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
@@ -109,8 +110,67 @@ func createPendingSubscriptionOrderForWechatTest(t *testing.T, userID int, planI
 	return order
 }
 
+func TestSubscriptionRequestWechatModeRequiresPaymentComplianceBeforeUnifiedOrder(t *testing.T) {
+	setupSubscriptionWechatControllerTestDB(t)
+	seedTopUpWechatControllerUser(t, 30)
+	plan := seedSubscriptionWechatPlan(t, 400, 9.99)
+
+	paymentSetting := operation_setting.GetPaymentSetting()
+	originalConfirmed := paymentSetting.ComplianceConfirmed
+	originalTermsVersion := paymentSetting.ComplianceTermsVersion
+	originalProviderMode := setting.PaymentProviderMode
+	originalWeChatAppID := setting.WeChatAppID
+	originalPayMethods := append([]map[string]string(nil), operation_setting.PayMethods...)
+	originalPayAddress := operation_setting.PayAddress
+	originalEpayID := operation_setting.EpayId
+	originalEpayKey := operation_setting.EpayKey
+	originalServerAddress := system_setting.ServerAddress
+	originalUnifiedOrderFn := createSubscriptionWeChatUnifiedOrder
+	t.Cleanup(func() {
+		paymentSetting.ComplianceConfirmed = originalConfirmed
+		paymentSetting.ComplianceTermsVersion = originalTermsVersion
+		setting.PaymentProviderMode = originalProviderMode
+		setting.WeChatAppID = originalWeChatAppID
+		operation_setting.PayMethods = originalPayMethods
+		operation_setting.PayAddress = originalPayAddress
+		operation_setting.EpayId = originalEpayID
+		operation_setting.EpayKey = originalEpayKey
+		system_setting.ServerAddress = originalServerAddress
+		createSubscriptionWeChatUnifiedOrder = originalUnifiedOrderFn
+	})
+
+	paymentSetting.ComplianceConfirmed = false
+	paymentSetting.ComplianceTermsVersion = ""
+	setting.PaymentProviderMode = setting.PaymentProviderModeWeChatNativeV2
+	setting.WeChatAppID = "wx-sub-appid"
+	operation_setting.PayMethods = []map[string]string{{"type": model.PaymentMethodWxpay, "name": "wechat"}}
+	operation_setting.PayAddress = "https://pay.example.com/unifiedorder"
+	operation_setting.EpayId = "wx-sub-merchant"
+	operation_setting.EpayKey = "wx-sub-key"
+	system_setting.ServerAddress = "https://console.example.com"
+	createSubscriptionWeChatUnifiedOrder = func(_ context.Context, _ service.WeChatUnifiedOrderInput) (*service.WeChatUnifiedOrderResponse, service.UnifiedOrderError) {
+		t.Fatalf("unexpected WeChat unified-order call before payment compliance is confirmed")
+		return nil, service.UnifiedOrderError{}
+	}
+
+	ctx, recorder := newAuthenticatedContext(t, http.MethodPost, "/api/subscription/epay/pay", map[string]any{
+		"plan_id":        plan.Id,
+		"payment_method": model.PaymentMethodWxpay,
+	}, 30)
+
+	SubscriptionRequestEpay(ctx)
+
+	response := decodeRequestPayResponse(t, recorder.Body.Bytes())
+	require.Equal(t, i18n.MsgPaymentComplianceRequired, response.Message)
+
+	var orderCount int64
+	require.NoError(t, model.DB.Model(&model.SubscriptionOrder{}).Where("user_id = ? AND plan_id = ?", 30, plan.Id).Count(&orderCount).Error)
+	require.Equal(t, int64(0), orderCount)
+}
+
 func TestSubscriptionRequestWechatModeReturnsQRCodePayload(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 31)
 	plan := seedSubscriptionWechatPlan(t, 401, 9.99)
 
@@ -186,6 +246,7 @@ func TestSubscriptionRequestWechatModeReturnsQRCodePayload(t *testing.T) {
 
 func TestSubscriptionRequestWechatModeKeepsPendingOnTransportTimeout(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 32)
 	plan := seedSubscriptionWechatPlan(t, 402, 5.01)
 
@@ -244,6 +305,7 @@ func TestSubscriptionRequestWechatModeKeepsPendingOnTransportTimeout(t *testing.
 
 func TestSubscriptionRequestWechatModeReturnsErrorWhenCheckoutIssuedPersistenceFails(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 54)
 	plan := seedSubscriptionWechatPlan(t, 431, 8.88)
 
@@ -312,6 +374,7 @@ func TestSubscriptionRequestWechatModeReturnsErrorWhenCheckoutIssuedPersistenceF
 
 func TestSubscriptionRequestWechatModeMarksFailedOnBusinessFailure(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 33)
 	plan := seedSubscriptionWechatPlan(t, 403, 6.66)
 
@@ -364,6 +427,7 @@ func TestSubscriptionRequestWechatModeMarksFailedOnBusinessFailure(t *testing.T)
 
 func TestSubscriptionRequestWechatModeBlocksWhenActiveAndPendingReachCap(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 47)
 	plan := seedSubscriptionWechatPlan(t, 416, 6.66)
 	plan.MaxPurchasePerUser = 2
@@ -434,6 +498,7 @@ func TestSubscriptionRequestWechatModeBlocksWhenActiveAndPendingReachCap(t *test
 
 func TestSubscriptionRequestWechatModeIgnoresExpiredNativePendingOrdersAtCap(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 49)
 	plan := seedSubscriptionWechatPlan(t, 418, 6.66)
 	plan.MaxPurchasePerUser = 1
@@ -505,6 +570,7 @@ func TestSubscriptionRequestWechatModeIgnoresExpiredNativePendingOrdersAtCap(t *
 
 func TestSubscriptionRequestWechatModeDoesNotCountTransportUnknownPendingOrdersAtCap(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 52)
 	plan := seedSubscriptionWechatPlan(t, 419, 6.66)
 	plan.MaxPurchasePerUser = 1
@@ -1580,6 +1646,7 @@ func TestSubscriptionRequestEpayModeUsesLegacyPath(t *testing.T) {
 
 func TestSubscriptionRequestEpayModeBlocksWhenActiveAndPendingReachCap(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 48)
 	plan := seedSubscriptionWechatPlan(t, 417, 6.99)
 	plan.MaxPurchasePerUser = 2
