@@ -118,6 +118,11 @@ export function SidebarModulesCard() {
           title: t('Personal Settings'),
           description: t('Personal info settings'),
         },
+        {
+          key: 'invoice',
+          title: t('Invoice Management'),
+          description: t('Invoice request and detail management'),
+        },
       ],
     },
   ]
