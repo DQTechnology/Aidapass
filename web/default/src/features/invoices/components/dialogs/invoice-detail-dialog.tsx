@@ -31,7 +31,7 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/status-badge'
-import { getInvoice } from '../../api'
+import { getInvoice, isInvoiceToastHandled } from '../../api'
 import { translateInvoiceApiError } from '../../lib/errors'
 import {
   emptyInvoiceValue,
@@ -155,9 +155,18 @@ function InvoiceDetailContent({ invoiceId }: InvoiceDetailContentProps) {
       try {
         result = await getInvoice(invoiceId)
       } catch (error) {
-        throw new Error(getInvoiceErrorMessage(error, fallbackMessage), {
-          cause: error,
-        })
+        const detailError = new Error(
+          getInvoiceErrorMessage(error, fallbackMessage),
+          {
+            cause: error,
+          }
+        ) as Error & { invoiceToastHandled?: boolean }
+
+        if (isInvoiceToastHandled(error)) {
+          detailError.invoiceToastHandled = true
+        }
+
+        throw detailError
       }
 
       if (!result.success) {
@@ -169,7 +178,7 @@ function InvoiceDetailContent({ invoiceId }: InvoiceDetailContentProps) {
   })
 
   useEffect(() => {
-    if (!isError || hasToastedRef.current) {
+    if (!isError || hasToastedRef.current || isInvoiceToastHandled(error)) {
       return
     }
 

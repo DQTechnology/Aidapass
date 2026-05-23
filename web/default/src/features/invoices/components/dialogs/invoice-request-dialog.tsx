@@ -43,7 +43,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Textarea } from '@/components/ui/textarea'
-import { createInvoice } from '../../api'
+import { createInvoice, isInvoiceToastHandled } from '../../api'
 import { translateInvoiceApiError } from '../../lib/errors'
 import {
   getInvoiceFormSchema,
@@ -199,6 +199,10 @@ export function InvoiceRequestDialog({
       onSubmitted()
       onOpenChange(false)
     } catch (error) {
+      if (isInvoiceToastHandled(error)) {
+        return
+      }
+
       toast.error(
         translateInvoiceApiError(
           getInvoiceErrorMessage(error, fallbackMessage),
