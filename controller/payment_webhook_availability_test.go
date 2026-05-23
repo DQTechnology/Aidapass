@@ -144,17 +144,20 @@ func TestWaffoPancakeWebhookEnabledRequiresTopUpAndWebhookConfig(t *testing.T) {
 
 func TestEpayWebhookEnabledRequiresTopUpAndWebhookConfig(t *testing.T) {
 	confirmPaymentComplianceForTest(t)
+	originalProviderMode := setting.PaymentProviderMode
 	originalPayAddress := operation_setting.PayAddress
 	originalEpayID := operation_setting.EpayId
 	originalEpayKey := operation_setting.EpayKey
 	originalPayMethods := operation_setting.PayMethods
 	t.Cleanup(func() {
+		setting.PaymentProviderMode = originalProviderMode
 		operation_setting.PayAddress = originalPayAddress
 		operation_setting.EpayId = originalEpayID
 		operation_setting.EpayKey = originalEpayKey
 		operation_setting.PayMethods = originalPayMethods
 	})
 
+	setting.PaymentProviderMode = setting.PaymentProviderModeEpay
 	operation_setting.PayAddress = "https://pay.example.com"
 	operation_setting.EpayId = "epay_id"
 	operation_setting.EpayKey = ""
@@ -166,4 +169,123 @@ func TestEpayWebhookEnabledRequiresTopUpAndWebhookConfig(t *testing.T) {
 
 	operation_setting.PayMethods = nil
 	require.False(t, isEpayWebhookEnabled())
+}
+
+func TestEpayWebhookEnabledFallsBackToEpayForBlankOrInvalidProviderMode(t *testing.T) {
+	originalProviderMode := setting.PaymentProviderMode
+	originalPayAddress := operation_setting.PayAddress
+	originalEpayID := operation_setting.EpayId
+	originalEpayKey := operation_setting.EpayKey
+	originalPayMethods := operation_setting.PayMethods
+	t.Cleanup(func() {
+		setting.PaymentProviderMode = originalProviderMode
+		operation_setting.PayAddress = originalPayAddress
+		operation_setting.EpayId = originalEpayID
+		operation_setting.EpayKey = originalEpayKey
+		operation_setting.PayMethods = originalPayMethods
+	})
+
+	operation_setting.PayAddress = "https://pay.example.com"
+	operation_setting.EpayId = "epay_id"
+	operation_setting.EpayKey = "epay_key"
+	operation_setting.PayMethods = []map[string]string{{"type": "alipay"}}
+
+	testCases := []struct {
+		name         string
+		providerMode string
+	}{
+		{name: "blank", providerMode: ""},
+		{name: "invalid", providerMode: "not-a-real-mode"},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			setting.PaymentProviderMode = tc.providerMode
+			require.True(t, isEpayTopUpEnabled())
+			require.True(t, isEpayWebhookEnabled())
+		})
+	}
+}
+
+func TestIsWechatNativeV2WebhookConfiguredRequiresConfigAndWxpayMethod(t *testing.T) {
+	originalProviderMode := setting.PaymentProviderMode
+	originalWeChatAppID := setting.WeChatAppID
+	originalPayAddress := operation_setting.PayAddress
+	originalEpayID := operation_setting.EpayId
+	originalEpayKey := operation_setting.EpayKey
+	originalPayMethods := operation_setting.PayMethods
+	t.Cleanup(func() {
+		setting.PaymentProviderMode = originalProviderMode
+		setting.WeChatAppID = originalWeChatAppID
+		operation_setting.PayAddress = originalPayAddress
+		operation_setting.EpayId = originalEpayID
+		operation_setting.EpayKey = originalEpayKey
+		operation_setting.PayMethods = originalPayMethods
+	})
+
+	setBaseConfig := func() {
+		setting.PaymentProviderMode = setting.PaymentProviderModeWeChatNativeV2
+		setting.WeChatAppID = "wx-test-appid"
+		operation_setting.PayAddress = "https://pay.example.com/unifiedorder"
+		operation_setting.EpayId = "wx-merchant-id"
+		operation_setting.EpayKey = "wx-api-key"
+		operation_setting.PayMethods = []map[string]string{{"type": "wxpay"}}
+	}
+
+	setBaseConfig()
+	require.True(t, isWechatNativeV2WebhookConfigured())
+	require.False(t, isEpayTopUpEnabled())
+	require.False(t, isEpayWebhookEnabled())
+
+	testCases := []struct {
+		name   string
+		mutate func()
+	}{
+		{
+			name: "missing app id",
+			mutate: func() {
+				setting.WeChatAppID = ""
+			},
+		},
+		{
+			name: "missing pay address",
+			mutate: func() {
+				operation_setting.PayAddress = ""
+			},
+		},
+		{
+			name: "missing merchant id",
+			mutate: func() {
+				operation_setting.EpayId = ""
+			},
+		},
+		{
+			name: "missing api key",
+			mutate: func() {
+				operation_setting.EpayKey = ""
+			},
+		},
+		{
+			name: "missing pay methods",
+			mutate: func() {
+				operation_setting.PayMethods = nil
+			},
+		},
+		{
+			name: "missing wxpay method",
+			mutate: func() {
+				operation_setting.PayMethods = []map[string]string{{"type": "alipay"}}
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.name, func(t *testing.T) {
+			setBaseConfig()
+			tc.mutate()
+			require.False(t, isWechatNativeV2WebhookConfigured())
+			require.False(t, isEpayTopUpEnabled())
+			require.False(t, isEpayWebhookEnabled())
+		})
+	}
 }

@@ -21,11 +21,36 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+func getOnlineTopUpPayMethods() []map[string]string {
+	payMethods := operation_setting.PayMethods
+	if setting.GetPaymentProviderMode() != setting.PaymentProviderModeWeChatNativeV2 {
+		return payMethods
+	}
+
+	filtered := make([]map[string]string, 0, len(payMethods))
+	for _, method := range payMethods {
+		if method["type"] == model.PaymentMethodWxpay {
+			filtered = append(filtered, method)
+		}
+	}
+	return filtered
+}
+
+func isOnlineTopUpEnabled() bool {
+	if !operation_setting.IsPaymentComplianceConfirmed() {
+		return false
+	}
+	if setting.GetPaymentProviderMode() == setting.PaymentProviderModeWeChatNativeV2 {
+		return isWechatNativeV2WebhookConfigured()
+	}
+	return isEpayTopUpEnabled()
+}
+
 func GetTopUpInfo(c *gin.Context) {
 	complianceConfirmed := operation_setting.IsPaymentComplianceConfirmed()
 
 	// 获取支付方式
-	payMethods := operation_setting.PayMethods
+	payMethods := getOnlineTopUpPayMethods()
 	if !complianceConfirmed {
 		payMethods = []map[string]string{}
 	}
@@ -96,7 +121,7 @@ func GetTopUpInfo(c *gin.Context) {
 	}
 
 	data := gin.H{
-		"enable_online_topup":              isEpayTopUpEnabled(),
+		"enable_online_topup":              isOnlineTopUpEnabled(),
 		"enable_stripe_topup":              isStripeTopUpEnabled(),
 		"enable_creem_topup":               isCreemTopUpEnabled(),
 		"enable_waffo_topup":               enableWaffo,
@@ -187,6 +212,14 @@ func getMinTopup() int64 {
 }
 
 func RequestEpay(c *gin.Context) {
+	if setting.GetPaymentProviderMode() == setting.PaymentProviderModeWeChatNativeV2 {
+		RequestWeChatNativeTopUp(c)
+		return
+	}
+	requestLegacyEpay(c)
+}
+
+func requestLegacyEpay(c *gin.Context) {
 	var req EpayRequest
 	err := c.ShouldBindJSON(&req)
 	if err != nil {
