@@ -49,6 +49,37 @@ interface InvoicesTableData {
   total: number
 }
 
+function getInvoiceErrorMessage(
+  error: unknown,
+  fallbackMessage: string
+): string {
+  if (error && typeof error === 'object') {
+    const responseMessage = (
+      error as {
+        response?: { data?: { message?: unknown } }
+      }
+    )?.response?.data?.message
+
+    if (typeof responseMessage === 'string' && responseMessage.trim() !== '') {
+      return responseMessage
+    }
+  }
+
+  if (error instanceof Error && error.message.trim() !== '') {
+    return error.message
+  }
+
+  return fallbackMessage
+}
+
+function isInvoiceToastHandled(error: unknown): boolean {
+  return Boolean(
+    error &&
+      typeof error === 'object' &&
+      (error as { invoiceToastHandled?: unknown }).invoiceToastHandled
+  )
+}
+
 export function InvoicesTable(props: InvoicesTableProps) {
   const { t } = useTranslation()
   const columns = useInvoicesColumns({
@@ -86,13 +117,19 @@ export function InvoicesTable(props: InvoicesTableProps) {
           page_size: pageSize,
         })
       } catch (error) {
-        throw new Error(
+        const translatedError = new Error(
           translateInvoiceApiError(
-            error instanceof Error ? error.message : fallbackMessage,
+            getInvoiceErrorMessage(error, fallbackMessage),
             fallbackMessage,
             t
           )
-        )
+        ) as Error & { invoiceToastHandled?: boolean }
+
+        if (isInvoiceToastHandled(error)) {
+          translatedError.invoiceToastHandled = true
+        }
+
+        throw translatedError
       }
 
       if (!result.success) {
@@ -134,6 +171,7 @@ export function InvoicesTable(props: InvoicesTableProps) {
 
   useEffect(() => {
     if (!isError) return
+    if (isInvoiceToastHandled(error)) return
 
     toast.error(
       error instanceof Error ? error.message : t('Failed to load invoices')

@@ -16,7 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import i18next from 'i18next'
+import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth-store'
 import type {
   ApiResponse,
   Invoice,
@@ -29,14 +32,34 @@ export async function listInvoices(
   params: ListInvoicesParams = {}
 ): Promise<ListInvoicesResponse> {
   const { p = 1, page_size = 20 } = params
-  const res = await api.get(
-    `/api/user/invoices?p=${p}&page_size=${page_size}`,
-    {
-      skipBusinessError: true,
-      skipErrorHandler: true,
-    } as Record<string, unknown>
-  )
-  return res.data
+
+  try {
+    const res = await api.get(
+      `/api/user/invoices?p=${p}&page_size=${page_size}`,
+      {
+        skipBusinessError: true,
+        skipErrorHandler: true,
+      } as Record<string, unknown>
+    )
+    return res.data
+  } catch (error) {
+    const status = (error as { response?: { status?: number } })?.response?.status
+
+    if (status === 401) {
+      toast.error(i18next.t('Session expired!'))
+      try {
+        useAuthStore.getState().auth.reset()
+      } catch {
+        /* empty */
+      }
+
+      if (error && typeof error === 'object') {
+        ;(error as Record<string, unknown>).invoiceToastHandled = true
+      }
+    }
+
+    throw error
+  }
 }
 
 export async function createInvoice(
