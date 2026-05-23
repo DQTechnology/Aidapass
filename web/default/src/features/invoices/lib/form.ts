@@ -165,27 +165,15 @@ export function transformInvoiceFormToPayload(
     return basePayload
   }
 
-  const companyFields = COMPANY_ONLY_FIELDS.reduce<
-    Pick<
-      InvoiceCreateRequest,
-      | 'tax_id'
-      | 'registered_address'
-      | 'registered_phone'
-      | 'bank_name'
-      | 'bank_account'
-    >
-  >(
+  const companyFields = COMPANY_ONLY_FIELDS.reduce<Partial<InvoiceCreateRequest>>(
     (payload, field) => {
-      payload[field] = trimString(values[field])
+      const trimmedValue = trimString(values[field])
+      if (trimmedValue !== '') {
+        payload[field] = trimmedValue
+      }
       return payload
     },
-    {
-      tax_id: '',
-      registered_address: '',
-      registered_phone: '',
-      bank_name: '',
-      bank_account: '',
-    }
+    {}
   )
 
   return {

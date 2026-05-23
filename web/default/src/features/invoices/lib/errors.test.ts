@@ -40,24 +40,24 @@ describe('translateInvoiceApiError', () => {
     ).toBe('Buyer Name cannot exceed 255 characters')
   })
 
-  test('Chinese field length messages are normalized through the shared template', () => {
+  test('Chinese field length messages normalize to canonical English UI keys', () => {
     expect(
       translateInvoiceApiError(
         '发票抬头不能超过255个字符',
         'Fallback message',
         t
       )
-    ).toBe('发票抬头 cannot exceed 255 characters')
+    ).toBe('Buyer Name cannot exceed 255 characters')
   })
 
-  test('mojibake field length messages are normalized through the shared template', () => {
+  test('mojibake field length messages normalize to canonical English UI keys', () => {
     expect(
       translateInvoiceApiError(
         '鍙戠エ鎶ご涓嶈兘瓒呰繃255涓瓧绗?',
         'Fallback message',
         t
       )
-    ).toBe('鍙戠エ鎶ご cannot exceed 255 characters')
+    ).toBe('Buyer Name cannot exceed 255 characters')
   })
 
   test('unknown messages pass through translator', () => {
