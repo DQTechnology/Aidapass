@@ -38,6 +38,7 @@ import type {
   WaffoPaymentResponse,
   WaffoPancakePaymentRequest,
   WaffoPancakePaymentResponse,
+  PaymentStatusResponse,
 } from './types'
 
 // ============================================================================
@@ -106,6 +107,18 @@ export async function requestPayment(
     ...res.data,
     url: res.data.url || (res as unknown as { url?: string }).url,
   }
+}
+
+/**
+ * Query wallet payment status.
+ */
+export async function getWalletPaymentStatus(
+  tradeNo: string
+): Promise<ApiResponse<PaymentStatusResponse>> {
+  const res = await api.get(
+    `/api/user/pay/status?trade_no=${encodeURIComponent(tradeNo)}`
+  )
+  return res.data
 }
 
 /**

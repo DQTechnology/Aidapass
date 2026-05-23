@@ -32,6 +32,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { StatusBadge } from '@/components/status-badge'
+import { isCredentialApiKey } from '../lib'
 import { type ApiKey } from '../types'
 import { useApiKeys } from './api-keys-provider'
 
@@ -43,8 +44,10 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
     loadingKeys,
     copiedKeyId,
     markKeyCopied,
+    openCredentialDialog,
   } = useApiKeys()
   const [popoverOpen, setPopoverOpen] = useState(false)
+  const isCredential = isCredentialApiKey(apiKey)
 
   const isLoading = !!loadingKeys[apiKey.id]
   const resolvedFullKey = resolvedKeys[apiKey.id]
@@ -68,6 +71,42 @@ export function ApiKeyCell({ apiKey }: { apiKey: ApiKey }) {
       if (ok) markKeyCopied(apiKey.id)
     }
   }, [resolvedFullKey, resolveRealKey, apiKey.id, markKeyCopied])
+
+  if (isCredential) {
+    return (
+      <div className='flex min-w-0 items-center gap-2'>
+        <div className='min-w-0 flex-1'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <span className='truncate font-mono text-xs'>
+              {apiKey.username}
+            </span>
+            <StatusBadge
+              label={t('Basic Authentication')}
+              variant='neutral'
+              copyable={false}
+            />
+          </div>
+          <div className='text-muted-foreground mt-1 text-[11px]'>
+            {t('Password hidden until recovery')}
+          </div>
+        </div>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          className='shrink-0'
+          onClick={() =>
+            openCredentialDialog({
+              source: 'recover',
+              token: apiKey,
+            })
+          }
+        >
+          {t('Recover password')}
+        </Button>
+      </div>
+    )
+  }
 
   return (
     <div className='flex items-center'>

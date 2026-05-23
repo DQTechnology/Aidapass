@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { useState } from 'react'
 import {
   Copy,
   Check,
@@ -65,6 +66,7 @@ import {
   isTimingLogType,
 } from '../../lib/utils'
 import type { LogOtherData } from '../../types'
+import { RawInputDialog } from './raw-input-dialog'
 
 function timingTextColorClass(
   variant: 'success' | 'warning' | 'danger'
@@ -401,6 +403,7 @@ interface DetailsDialogProps {
 export function DetailsDialog(props: DetailsDialogProps) {
   const { t } = useTranslation()
   const { copiedText, copyToClipboard } = useCopyToClipboard({ notify: false })
+  const [rawInputDialogOpen, setRawInputDialogOpen] = useState(false)
   const details = props.log.content ?? ''
   const other = parseLogOther(props.log.other)
   const typeConfig = getLogTypeConfig(props.log.type)
@@ -515,7 +518,21 @@ export function DetailsDialog(props: DetailsDialogProps) {
               {props.log.request_id && (
                 <DetailRow
                   label={t('Request ID')}
-                  value={props.log.request_id}
+                  value={
+                    <div className='flex flex-wrap items-center gap-2'>
+                      <span>{props.log.request_id}</span>
+                      {props.isAdmin && (
+                        <Button
+                          variant='outline'
+                          size='sm'
+                          className='h-7 px-2 text-[11px]'
+                          onClick={() => setRawInputDialogOpen(true)}
+                        >
+                          {t('View Raw Input')}
+                        </Button>
+                      )}
+                    </div>
+                  }
                   mono
                 />
               )}
@@ -986,35 +1003,33 @@ export function DetailsDialog(props: DetailsDialogProps) {
             )}
 
             {/* Param override */}
-            {other?.po &&
-              Array.isArray(other.po) &&
-              other.po.length > 0 && (
-                <DetailSection
-                  icon={<Settings2 className='size-3.5' aria-hidden='true' />}
-                  label={`${t('Param Override')} (${other.po.length})`}
-                >
-                  {other.po.filter(Boolean).map((line, idx) => {
-                    const parsed = parseAuditLine(line)
-                    if (!parsed) return null
-                    return (
-                      <div
-                        key={idx}
-                        className='bg-background/60 flex min-w-0 flex-col gap-1.5 rounded border p-2 sm:flex-row sm:items-start sm:gap-2'
-                      >
-                        <StatusBadge
-                          variant='neutral'
-                          label={getParamOverrideActionLabel(parsed.action, t)}
-                          className='shrink-0 font-medium'
-                          copyable={false}
-                        />
-                        <span className='min-w-0 font-mono text-[11px] leading-relaxed break-all sm:break-words'>
-                          {parsed.content}
-                        </span>
-                      </div>
-                    )
-                  })}
-                </DetailSection>
-              )}
+            {other?.po && Array.isArray(other.po) && other.po.length > 0 && (
+              <DetailSection
+                icon={<Settings2 className='size-3.5' aria-hidden='true' />}
+                label={`${t('Param Override')} (${other.po.length})`}
+              >
+                {other.po.filter(Boolean).map((line, idx) => {
+                  const parsed = parseAuditLine(line)
+                  if (!parsed) return null
+                  return (
+                    <div
+                      key={idx}
+                      className='bg-background/60 flex min-w-0 flex-col gap-1.5 rounded border p-2 sm:flex-row sm:items-start sm:gap-2'
+                    >
+                      <StatusBadge
+                        variant='neutral'
+                        label={getParamOverrideActionLabel(parsed.action, t)}
+                        className='shrink-0 font-medium'
+                        copyable={false}
+                      />
+                      <span className='min-w-0 font-mono text-[11px] leading-relaxed break-all sm:break-words'>
+                        {parsed.content}
+                      </span>
+                    </div>
+                  )
+                })}
+              </DetailSection>
+            )}
 
             {/* Content */}
             {details && (
@@ -1044,6 +1059,11 @@ export function DetailsDialog(props: DetailsDialogProps) {
           </div>
         </ScrollArea>
       </DialogContent>
+      <RawInputDialog
+        requestId={props.isAdmin ? props.log.request_id || null : null}
+        open={rawInputDialogOpen}
+        onOpenChange={setRawInputDialogOpen}
+      />
     </Dialog>
   )
 }

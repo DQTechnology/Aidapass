@@ -32,6 +32,34 @@ import {
   isWaffoPancakePayment,
   submitPaymentForm,
 } from '../lib'
+import type { QrCodePaymentData } from '../types'
+
+type PaymentProcessResult = {
+  success: boolean
+  qrCodePayment?: QrCodePaymentData
+}
+
+function isQrCodePaymentData(data: unknown): data is QrCodePaymentData {
+  if (!data || typeof data !== 'object') {
+    return false
+  }
+
+  const value = data as Partial<QrCodePaymentData>
+  return value.display_mode === 'qr_code' && typeof value.trade_no === 'string'
+}
+
+function getPayLink(data: unknown): string | undefined {
+  if (!data || typeof data !== 'object') {
+    return undefined
+  }
+
+  const value = data as { pay_link?: unknown }
+  return typeof value.pay_link === 'string' ? value.pay_link : undefined
+}
+
+function isPaymentFormData(data: unknown): data is Record<string, unknown> {
+  return !!data && typeof data === 'object' && !isQrCodePaymentData(data)
+}
 
 // ============================================================================
 // Payment Hook
@@ -77,7 +105,10 @@ export function usePayment() {
 
   // Process payment
   const processPayment = useCallback(
-    async (topupAmount: number, paymentType: string) => {
+    async (
+      topupAmount: number,
+      paymentType: string
+    ): Promise<PaymentProcessResult> => {
       try {
         setProcessing(true)
 
@@ -96,30 +127,35 @@ export function usePayment() {
 
         if (!isApiSuccess(response)) {
           toast.error(response.message || i18next.t('Payment request failed'))
-          return false
+          return { success: false }
         }
 
         // Handle Stripe payment
-        if (isStripe && response.data?.pay_link) {
-          window.open(response.data.pay_link as string, '_blank')
+        const payLink = getPayLink(response.data)
+        if (isStripe && payLink) {
+          window.open(payLink, '_blank')
           toast.success(i18next.t('Redirecting to payment page...'))
-          return true
+          return { success: true }
+        }
+
+        if (!isStripe && isQrCodePaymentData(response.data)) {
+          return { success: false, qrCodePayment: response.data }
         }
 
         // Handle non-Stripe payment
-        if (!isStripe && response.data) {
+        if (!isStripe && isPaymentFormData(response.data)) {
           const url = (response as unknown as { url?: string }).url
           if (url) {
             submitPaymentForm(url, response.data)
             toast.success(i18next.t('Redirecting to payment page...'))
-            return true
+            return { success: true }
           }
         }
 
-        return false
+        return { success: false }
       } catch (_error) {
         toast.error(i18next.t('Payment request failed'))
-        return false
+        return { success: false }
       } finally {
         setProcessing(false)
       }

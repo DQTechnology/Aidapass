@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
 import React, { useEffect, useState, useContext, useRef } from 'react';
 import {
   API,
+  encodeToBase64,
   showError,
   showSuccess,
   timestamp2string,
@@ -45,7 +46,7 @@ import {
   Form,
   Col,
   Row,
-  InputNumber,
+  Modal,
 } from '@douyinfe/semi-ui';
 import {
   IconCreditCard,
@@ -59,9 +60,12 @@ import { StatusContext } from '../../../../context/Status';
 
 const { Text, Title } = Typography;
 
+const buildBasicAuthHeader = (username, password) =>
+  `Basic ${encodeToBase64(`${username}:${password}`)}`;
+
 const EditTokenModal = (props) => {
   const { t } = useTranslation();
-  const [statusState, statusDispatch] = useContext(StatusContext);
+  const [statusState] = useContext(StatusContext);
   const [loading, setLoading] = useState(false);
   const isMobile = useIsMobile();
   const formApiRef = useRef(null);
@@ -215,6 +219,55 @@ const EditTokenModal = (props) => {
     return result;
   };
 
+  const showCredentialCreateResult = (credentials) => {
+    Modal.success({
+      title: t('接口凭证'),
+      okText: t('我已保存'),
+      width: isMobile ? '100%' : 720,
+      content: (
+        <div className='max-h-[60vh] overflow-y-auto pr-1'>
+          <Typography.Paragraph>
+            {t(
+              '请立即保存以下凭证信息。密码不会在列表中明文展示，后续仅可通过显式恢复再次查看。',
+            )}
+          </Typography.Paragraph>
+          <div className='space-y-3'>
+            {credentials.map((credential) => {
+              const basicAuthHeader = buildBasicAuthHeader(
+                credential.username,
+                credential.password,
+              );
+
+              return (
+                <div
+                  key={`${credential.tokenId}-${credential.username}`}
+                  className='rounded-xl border border-[var(--semi-color-border)] p-3'
+                >
+                  <div className='mb-2 text-sm font-medium'>
+                    {credential.name}
+                  </div>
+                  <Typography.Paragraph
+                    copyable={{ content: credential.username }}
+                  >
+                    {t('用户名')}: {credential.username}
+                  </Typography.Paragraph>
+                  <Typography.Paragraph
+                    copyable={{ content: credential.password }}
+                  >
+                    {t('密码')}: {credential.password}
+                  </Typography.Paragraph>
+                  <Typography.Paragraph copyable={{ content: basicAuthHeader }}>
+                    {t('Basic Auth 头')}: {basicAuthHeader}
+                  </Typography.Paragraph>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ),
+    });
+  };
+
   const submit = async (values) => {
     setLoading(true);
     if (isEdit) {
@@ -253,6 +306,7 @@ const EditTokenModal = (props) => {
     } else {
       const count = parseInt(values.tokenCount, 10) || 1;
       let successCount = 0;
+      const createdCredentials = [];
       for (let i = 0; i < count; i++) {
         let { tokenCount: _tc, ...localInputs } = values;
         const baseName =
@@ -283,16 +337,29 @@ const EditTokenModal = (props) => {
         localInputs.model_limits = localInputs.model_limits.join(',');
         localInputs.model_limits_enabled = localInputs.model_limits.length > 0;
         let res = await API.post(`/api/token/`, localInputs);
-        const { success, message } = res.data;
+        const { success, message, data } = res.data;
         if (success) {
           successCount++;
+          if (data?.username && data?.password) {
+            createdCredentials.push({
+              tokenId: data.token_id,
+              name: localInputs.name,
+              username: data.username,
+              password: data.password,
+            });
+          }
         } else {
           showError(t(message));
           break;
         }
       }
       if (successCount > 0) {
-        showSuccess(t('令牌创建成功，请在列表页面点击复制获取令牌！'));
+        if (createdCredentials.length > 0) {
+          showSuccess(t('令牌创建成功，请立即保存凭证信息！'));
+          showCredentialCreateResult(createdCredentials);
+        } else {
+          showSuccess(t('令牌创建成功，请在列表页面点击复制获取令牌！'));
+        }
         props.refresh();
         props.handleClose();
       }
@@ -552,7 +619,10 @@ const EditTokenModal = (props) => {
                         ? `▾ ${t('收起原生额度输入')}`
                         : `▸ ${t('使用原生额度输入')}`}
                     </div>
-                    <div style={{ display: showQuotaInput ? 'block' : 'none' }} className='mt-2'>
+                    <div
+                      style={{ display: showQuotaInput ? 'block' : 'none' }}
+                      className='mt-2'
+                    >
                       <Form.InputNumber
                         field='remain_quota'
                         label={t('额度')}

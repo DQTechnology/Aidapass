@@ -46,8 +46,8 @@ import {
   IconEyeOpened,
   IconEyeClosed,
 } from '@douyinfe/semi-icons';
+import { isCredentialToken } from '../../../helpers/tokenCredential';
 
-// progress color helper
 const getProgressColor = (pct) => {
   if (pct === 100) return 'var(--semi-color-success)';
   if (pct <= 10) return 'var(--semi-color-danger)';
@@ -55,29 +55,27 @@ const getProgressColor = (pct) => {
   return undefined;
 };
 
-// Render functions
 function renderTimestamp(timestamp) {
   return <>{timestamp2string(timestamp)}</>;
 }
 
-// Render status column only (no usage)
 const renderStatus = (text, record, t) => {
   const enabled = text === 1;
 
   let tagColor = 'black';
-  let tagText = t('未知状态');
+  let tagText = t('Unknown');
   if (enabled) {
     tagColor = 'green';
-    tagText = t('已启用');
+    tagText = t('Enabled');
   } else if (text === 2) {
     tagColor = 'red';
-    tagText = t('已禁用');
+    tagText = t('Disabled');
   } else if (text === 3) {
     tagColor = 'yellow';
-    tagText = t('已过期');
+    tagText = t('Expired');
   } else if (text === 4) {
     tagColor = 'grey';
-    tagText = t('已耗尽');
+    tagText = t('Exhausted');
   }
 
   return (
@@ -87,19 +85,18 @@ const renderStatus = (text, record, t) => {
   );
 };
 
-// Render group column
 const renderGroupColumn = (text, record, t, groupRatios = {}) => {
   if (text === 'auto') {
     return (
       <Tooltip
         content={t(
-          '当前分组为 auto，会自动选择最优分组，当一个组不可用时自动降级到下一个组（熔断机制）',
+          'Current group is auto. The system will pick the best available group and fall back when needed.',
         )}
         position='top'
       >
         <Tag color='white' shape='circle'>
-          {t('智能熔断')}
-          {record && record.cross_group_retry ? `(${t('跨分组')})` : ''}
+          {t('Smart routing')}
+          {record && record.cross_group_retry ? ` (${t('cross-group')})` : ''}
         </Tag>
       </Tooltip>
     );
@@ -117,7 +114,17 @@ const renderGroupColumn = (text, record, t, groupRatios = {}) => {
   );
 };
 
-// Render token key column with show/hide and copy functionality
+const renderCredentialUsername = (text, record, t) => {
+  if (!isCredentialToken(record) || !text) {
+    return (
+      <Tag color='white' shape='circle'>
+        {t('None')}
+      </Tag>
+    );
+  }
+  return <Typography.Text copyable={{ content: text }}>{text}</Typography.Text>;
+};
+
 const renderTokenKey = (
   text,
   record,
@@ -129,6 +136,14 @@ const renderTokenKey = (
   copyTokenConnectionString,
   t,
 ) => {
+  if (isCredentialToken(record)) {
+    return (
+      <Tag color='white' shape='circle'>
+        {t('Basic Auth')}
+      </Tag>
+    );
+  }
+
   const revealed = !!showKeys[record.id];
   const loading = !!loadingTokenKeys[record.id];
   const keyValue =
@@ -164,12 +179,12 @@ const renderTokenKey = (
               menu={[
                 {
                   node: 'item',
-                  name: t('复制密钥'),
+                  name: t('Copy key'),
                   onClick: () => copyTokenKey(record),
                 },
                 {
                   node: 'item',
-                  name: t('复制连接信息'),
+                  name: t('Copy connection info'),
                   onClick: () => copyTokenConnectionString(record),
                 },
               ]}
@@ -193,7 +208,88 @@ const renderTokenKey = (
   );
 };
 
-// Render model limits column
+const renderTokenPassword = (
+  text,
+  record,
+  showPasswords,
+  resolvedTokenPasswords,
+  loadingTokenPasswords,
+  toggleTokenPasswordVisibility,
+  copyTokenPassword,
+  copyTokenBasicAuth,
+  t,
+) => {
+  if (!isCredentialToken(record)) {
+    return (
+      <Tag color='white' shape='circle'>
+        {t('None')}
+      </Tag>
+    );
+  }
+
+  const revealed = !!showPasswords[record.id];
+  const loading = !!loadingTokenPasswords[record.id];
+  const passwordValue =
+    revealed && resolvedTokenPasswords[record.id]
+      ? resolvedTokenPasswords[record.id]
+      : '';
+
+  return (
+    <div className='w-[220px]'>
+      <Input
+        readOnly
+        value={passwordValue}
+        size='small'
+        suffix={
+          <div className='flex items-center'>
+            <Button
+              theme='borderless'
+              size='small'
+              type='tertiary'
+              icon={revealed ? <IconEyeClosed /> : <IconEyeOpened />}
+              loading={loading}
+              aria-label='toggle token password visibility'
+              onClick={async (e) => {
+                e.stopPropagation();
+                await toggleTokenPasswordVisibility(record);
+              }}
+            />
+            <Dropdown
+              trigger='click'
+              position='bottomRight'
+              clickToHide
+              menu={[
+                {
+                  node: 'item',
+                  name: t('Copy password'),
+                  onClick: () => copyTokenPassword(record),
+                },
+                {
+                  node: 'item',
+                  name: t('Copy Basic Auth header'),
+                  onClick: () => copyTokenBasicAuth(record),
+                },
+              ]}
+            >
+              <Button
+                theme='borderless'
+                size='small'
+                type='tertiary'
+                icon={<IconCopy />}
+                loading={loading}
+                aria-label='copy token password or credential'
+                onClick={async (e) => {
+                  e.stopPropagation();
+                }}
+              />
+            </Dropdown>
+          </div>
+        }
+      />
+    </div>
+  );
+};
+
 const renderModelLimits = (text, record, t) => {
   if (record.model_limits_enabled && text) {
     const models = text.split(',').filter(Boolean);
@@ -238,28 +334,26 @@ const renderModelLimits = (text, record, t) => {
           showArrow
         >
           <Avatar size='extra-extra-small' alt='unknown'>
-            {t('其他')}
+            {t('Other')}
           </Avatar>
         </Tooltip>,
       );
     }
 
     return <AvatarGroup size='extra-extra-small'>{vendorAvatars}</AvatarGroup>;
-  } else {
-    return (
-      <Tag color='white' shape='circle'>
-        {t('无限制')}
-      </Tag>
-    );
   }
+  return (
+    <Tag color='white' shape='circle'>
+      {t('Unlimited')}
+    </Tag>
+  );
 };
 
-// Render IP restrictions column
 const renderAllowIps = (text, t) => {
   if (!text || text.trim() === '') {
     return (
       <Tag color='white' shape='circle'>
-        {t('无限制')}
+        {t('Unlimited')}
       </Tag>
     );
   }
@@ -294,7 +388,6 @@ const renderAllowIps = (text, t) => {
   return <Space wrap>{ipTags}</Space>;
 };
 
-// Render separate quota usage column
 const renderQuotaUsage = (text, record, t) => {
   const { Paragraph } = Typography;
   const used = parseInt(record.used_quota) || 0;
@@ -304,14 +397,14 @@ const renderQuotaUsage = (text, record, t) => {
     const popoverContent = (
       <div className='text-xs p-2'>
         <Paragraph copyable={{ content: renderQuota(used) }}>
-          {t('已用额度')}: {renderQuota(used)}
+          {t('Used quota')}: {renderQuota(used)}
         </Paragraph>
       </div>
     );
     return (
       <Popover content={popoverContent} position='top'>
         <Tag color='white' shape='circle'>
-          {t('无限额度')}
+          {t('Unlimited quota')}
         </Tag>
       </Popover>
     );
@@ -320,13 +413,13 @@ const renderQuotaUsage = (text, record, t) => {
   const popoverContent = (
     <div className='text-xs p-2'>
       <Paragraph copyable={{ content: renderQuota(used) }}>
-        {t('已用额度')}: {renderQuota(used)}
+        {t('Used quota')}: {renderQuota(used)}
       </Paragraph>
       <Paragraph copyable={{ content: renderQuota(remain) }}>
-        {t('剩余额度')}: {renderQuota(remain)} ({percent.toFixed(0)}%)
+        {t('Remaining quota')}: {renderQuota(remain)} ({percent.toFixed(0)}%)
       </Paragraph>
       <Paragraph copyable={{ content: renderQuota(total) }}>
-        {t('总额度')}: {renderQuota(total)}
+        {t('Total quota')}: {renderQuota(total)}
       </Paragraph>
     </div>
   );
@@ -348,7 +441,6 @@ const renderQuotaUsage = (text, record, t) => {
   );
 };
 
-// Render operations column
 const renderOperations = (
   text,
   record,
@@ -359,6 +451,7 @@ const renderOperations = (
   refresh,
   t,
 ) => {
+  const credentialToken = isCredentialToken(record);
   let chatsArray = [];
   try {
     const raw = localStorage.getItem('chats');
@@ -378,37 +471,45 @@ const renderOperations = (
       }
     }
   } catch (_) {
-    showError(t('聊天链接配置错误，请联系管理员'));
+    showError(
+      t(
+        'Chat link configuration is invalid. Please contact the administrator.',
+      ),
+    );
   }
 
   return (
     <Space wrap>
-      <SplitButtonGroup
-        className='overflow-hidden'
-        aria-label={t('项目操作按钮组')}
-      >
-        <Button
-          size='small'
-          type='tertiary'
-          onClick={() => {
-            if (chatsArray.length === 0) {
-              showError(t('请联系管理员配置聊天链接'));
-            } else {
-              const first = chatsArray[0];
-              onOpenLink(first.name, first.value, record);
-            }
-          }}
+      {!credentialToken && (
+        <SplitButtonGroup
+          className='overflow-hidden'
+          aria-label={t('Token action group')}
         >
-          {t('聊天')}
-        </Button>
-        <Dropdown trigger='click' position='bottomRight' menu={chatsArray}>
           <Button
-            type='tertiary'
-            icon={<IconTreeTriangleDown />}
             size='small'
-          ></Button>
-        </Dropdown>
-      </SplitButtonGroup>
+            type='tertiary'
+            onClick={() => {
+              if (chatsArray.length === 0) {
+                showError(
+                  t('Please ask the administrator to configure chat links.'),
+                );
+              } else {
+                const first = chatsArray[0];
+                onOpenLink(first.name, first.value, record);
+              }
+            }}
+          >
+            {t('Chat')}
+          </Button>
+          <Dropdown trigger='click' position='bottomRight' menu={chatsArray}>
+            <Button
+              type='tertiary'
+              icon={<IconTreeTriangleDown />}
+              size='small'
+            ></Button>
+          </Dropdown>
+        </SplitButtonGroup>
+      )}
 
       {record.status === 1 ? (
         <Button
@@ -419,7 +520,7 @@ const renderOperations = (
             await refresh();
           }}
         >
-          {t('禁用')}
+          {t('Disable')}
         </Button>
       ) : (
         <Button
@@ -429,7 +530,7 @@ const renderOperations = (
             await refresh();
           }}
         >
-          {t('启用')}
+          {t('Enable')}
         </Button>
       )}
 
@@ -441,7 +542,7 @@ const renderOperations = (
           setShowEdit(true);
         }}
       >
-        {t('编辑')}
+        {t('Edit')}
       </Button>
 
       <Button
@@ -449,8 +550,8 @@ const renderOperations = (
         size='small'
         onClick={() => {
           Modal.confirm({
-            title: t('确定是否要删除此令牌？'),
-            content: t('此修改将不可逆'),
+            title: t('Delete this token?'),
+            content: t('This action cannot be undone.'),
             onOk: () => {
               (async () => {
                 await manageToken(record.id, 'delete', record);
@@ -460,7 +561,7 @@ const renderOperations = (
           });
         }}
       >
-        {t('删除')}
+        {t('Delete')}
       </Button>
     </Space>
   );
@@ -471,8 +572,14 @@ export const getTokensColumns = ({
   showKeys,
   resolvedTokenKeys,
   loadingTokenKeys,
+  showPasswords,
+  resolvedTokenPasswords,
+  loadingTokenPasswords,
   toggleTokenVisibility,
+  toggleTokenPasswordVisibility,
   copyTokenKey,
+  copyTokenPassword,
+  copyTokenBasicAuth,
   copyTokenConnectionString,
   manageToken,
   onOpenLink,
@@ -480,59 +587,97 @@ export const getTokensColumns = ({
   setShowEdit,
   refresh,
   groupRatios = {},
+  showCredentialUsernameColumn = false,
+  showCredentialPasswordColumn = false,
 }) => {
-  return [
+  const columns = [
     {
-      title: t('名称'),
+      title: t('Name'),
       dataIndex: 'name',
     },
+  ];
+
+  if (showCredentialUsernameColumn) {
+    columns.push({
+      title: t('Username'),
+      dataIndex: 'username',
+      key: 'credential_username',
+      render: (text, record) => renderCredentialUsername(text, record, t),
+    });
+  }
+
+  if (showCredentialPasswordColumn) {
+    columns.push({
+      title: t('Password'),
+      dataIndex: 'password',
+      key: 'credential_password',
+      render: (text, record) =>
+        renderTokenPassword(
+          text,
+          record,
+          showPasswords,
+          resolvedTokenPasswords,
+          loadingTokenPasswords,
+          toggleTokenPasswordVisibility,
+          copyTokenPassword,
+          copyTokenBasicAuth,
+          t,
+        ),
+    });
+  }
+
+  columns.push(
     {
-      title: t('状态'),
+      title: t('Status'),
       dataIndex: 'status',
       key: 'status',
       render: (text, record) => renderStatus(text, record, t),
     },
     {
-      title: t('剩余额度/总额度'),
+      title: t('Remaining / total'),
       key: 'quota_usage',
       render: (text, record) => renderQuotaUsage(text, record, t),
     },
     {
-      title: t('分组'),
+      title: t('Group'),
       dataIndex: 'group',
       key: 'group',
       render: (text, record) => renderGroupColumn(text, record, t, groupRatios),
     },
+  );
+
+  columns.push({
+    title: t('Key'),
+    key: 'token_key',
+    render: (text, record) =>
+      renderTokenKey(
+        text,
+        record,
+        showKeys,
+        resolvedTokenKeys,
+        loadingTokenKeys,
+        toggleTokenVisibility,
+        copyTokenKey,
+        copyTokenConnectionString,
+        t,
+      ),
+  });
+
+  columns.push(
     {
-      title: t('密钥'),
-      key: 'token_key',
-      render: (text, record) =>
-        renderTokenKey(
-          text,
-          record,
-          showKeys,
-          resolvedTokenKeys,
-          loadingTokenKeys,
-          toggleTokenVisibility,
-          copyTokenKey,
-          copyTokenConnectionString,
-          t,
-        ),
-    },
-    {
-      title: t('可用模型'),
+      title: t('Models'),
       dataIndex: 'model_limits',
       render: (text, record) => renderModelLimits(text, record, t),
     },
     {
-      title: t('IP限制'),
+      title: t('IP restriction'),
       dataIndex: 'allow_ips',
       render: (text) => renderAllowIps(text, t),
     },
     {
-      title: t('创建时间'),
+      title: t('Created at'),
       dataIndex: 'created_time',
-      render: (text, record, index) => {
+      render: (text) => {
         return <div>{renderTimestamp(text)}</div>;
       },
     },
@@ -546,10 +691,12 @@ export const getTokensColumns = ({
     {
       title: t('过期时间'),
       dataIndex: 'expired_time',
-      render: (text, record, index) => {
+      render: (text, record) => {
         return (
           <div>
-            {record.expired_time === -1 ? t('永不过期') : renderTimestamp(text)}
+            {record.expired_time === -1
+              ? t('Never expires')
+              : renderTimestamp(text)}
           </div>
         );
       },
@@ -558,7 +705,7 @@ export const getTokensColumns = ({
       title: '',
       dataIndex: 'operate',
       fixed: 'right',
-      render: (text, record, index) =>
+      render: (text, record) =>
         renderOperations(
           text,
           record,
@@ -570,5 +717,7 @@ export const getTokensColumns = ({
           t,
         ),
     },
-  ];
+  );
+
+  return columns;
 };

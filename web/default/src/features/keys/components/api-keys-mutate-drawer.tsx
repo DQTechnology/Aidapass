@@ -65,13 +65,14 @@ import { MultiSelect } from '@/components/multi-select'
 import { createApiKey, updateApiKey, getApiKey } from '../api'
 import { ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
 import {
+  buildCredentialSecretFromCreateResult,
   getApiKeyFormSchema,
   type ApiKeyFormValues,
   getApiKeyFormDefaultValues,
   transformFormDataToPayload,
   transformApiKeyToFormDefaults,
 } from '../lib'
-import { type ApiKey } from '../types'
+import { type ApiKey, type CredentialSecretEntry } from '../types'
 import {
   ApiKeyGroupCombobox,
   type ApiKeyGroupOption,
@@ -121,11 +122,13 @@ export function ApiKeysMutateDrawer({
 }: ApiKeyMutateDrawerProps) {
   const { t } = useTranslation()
   const isUpdate = !!currentRow
-  const { triggerRefresh } = useApiKeys()
+  const { triggerRefresh, openCredentialDialog } = useApiKeys()
   const { status } = useStatus()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const defaultUseAutoGroup = status?.default_use_auto_group === true
+  const credentialModeEnabled =
+    status?.token_username_password_mode_enabled === true
 
   // Fetch models
   const { data: modelsData } = useQuery({
@@ -168,7 +171,9 @@ export function ApiKeysMutateDrawer({
         }
       })
     } else if (open && !isUpdate) {
-      form.reset(getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto))
+      form.reset(
+        getApiKeyFormDefaultValues(defaultUseAutoGroup && backendHasAuto)
+      )
     }
   }, [open, isUpdate, currentRow, form, defaultUseAutoGroup, backendHasAuto])
 
@@ -177,7 +182,10 @@ export function ApiKeysMutateDrawer({
     if (groups.length === 0) return
     const currentGroup = form.getValues('group')
     if (currentGroup && !groups.some((g) => g.value === currentGroup)) {
-      const fallback = groups.find((g) => g.value === 'default')?.value ?? groups[0]?.value ?? ''
+      const fallback =
+        groups.find((g) => g.value === 'default')?.value ??
+        groups[0]?.value ??
+        ''
       form.setValue('group', fallback)
       if (currentGroup === 'auto') {
         form.setValue('cross_group_retry', false)
@@ -206,17 +214,26 @@ export function ApiKeysMutateDrawer({
         // Create mode - handle batch creation
         const count = data.tokenCount || 1
         let successCount = 0
+        const createdCredentials: CredentialSecretEntry[] = []
 
         for (let i = 0; i < count; i++) {
+          const tokenName =
+            i === 0 && data.name
+              ? data.name
+              : `${data.name || 'default'}-${Math.random().toString(36).slice(2, 8)}`
           const result = await createApiKey({
             ...basePayload,
-            name:
-              i === 0 && data.name
-                ? data.name
-                : `${data.name || 'default'}-${Math.random().toString(36).slice(2, 8)}`,
+            name: tokenName,
           })
           if (result.success) {
             successCount++
+            const credential = buildCredentialSecretFromCreateResult(
+              tokenName,
+              result.data
+            )
+            if (credential) {
+              createdCredentials.push(credential)
+            }
           } else {
             toast.error(result.message || t(ERROR_MESSAGES.CREATE_FAILED))
             break
@@ -231,6 +248,14 @@ export function ApiKeysMutateDrawer({
           )
           onOpenChange(false)
           triggerRefresh()
+          if (createdCredentials.length > 0) {
+            setTimeout(() => {
+              openCredentialDialog({
+                source: 'create',
+                entries: createdCredentials,
+              })
+            }, 0)
+          }
         }
       }
     } catch (_error) {
@@ -304,6 +329,14 @@ export function ApiKeysMutateDrawer({
               description={t('Set API key basic information')}
               icon={KeyRound}
             >
+              {!isUpdate && credentialModeEnabled && (
+                <div className='bg-muted/40 text-muted-foreground rounded-lg border px-3 py-2 text-xs sm:px-4 sm:py-3'>
+                  {t(
+                    'This API key will also be issued as a Basic Authentication credential. Save the password after creation or recover it later when needed.'
+                  )}
+                </div>
+              )}
+
               <FormField
                 control={form.control}
                 name='name'

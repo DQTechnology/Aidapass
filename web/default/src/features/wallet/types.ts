@@ -35,7 +35,21 @@ export interface ApiResponse<T = unknown> {
 export type TopupInfoResponse = ApiResponse<TopupInfo>
 export type RedemptionResponse = ApiResponse<number>
 export type AmountResponse = ApiResponse<string>
-export type PaymentResponse = ApiResponse<Record<string, unknown>> & {
+export interface QrCodePaymentData {
+  provider?: string
+  display_mode: 'qr_code'
+  trade_no: string
+  payment_method: string
+  code_url?: string
+  total_fee?: number
+  expire_at?: number
+  poll_interval_seconds?: number
+  status?: string
+}
+
+export type PaymentResponse = ApiResponse<
+  Record<string, unknown> | QrCodePaymentData
+> & {
   url?: string
 }
 export type StripePaymentResponse = ApiResponse<{ pay_link: string }>
@@ -286,4 +300,8 @@ export interface BillingHistoryResponse {
  */
 export interface CompleteOrderRequest {
   trade_no: string
+}
+
+export interface PaymentStatusResponse {
+  status?: 'pending' | 'success' | 'failed' | 'expired' | string
 }

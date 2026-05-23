@@ -17,15 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useRef, useState } from 'react';
-import {
-  Notification,
-  Button,
-  Space,
-  Toast,
-  Typography,
-  Select,
-} from '@douyinfe/semi-ui';
+import React, { useContext, useEffect, useRef, useState } from 'react';
+import { Notification, Button, Space, Toast, Select } from '@douyinfe/semi-ui';
 import {
   API,
   showError,
@@ -42,8 +35,11 @@ import CCSwitchModal from './modals/CCSwitchModal';
 import { useTokensData } from '../../../hooks/tokens/useTokensData';
 import { useIsMobile } from '../../../hooks/common/useIsMobile';
 import { createCardProPagination } from '../../../helpers/utils';
+import { StatusContext } from '../../../context/Status';
+import { isCredentialToken } from '../../../helpers/tokenCredential';
 
 function TokensPage() {
+  const [statusState] = useContext(StatusContext);
   // Define the function first, then pass it into the hook to avoid TDZ errors
   const openFluentNotificationRef = useRef(null);
   const openCCSwitchModalRef = useRef(null);
@@ -66,6 +62,13 @@ function TokensPage() {
   const [prefillKey, setPrefillKey] = useState('');
   const [ccSwitchVisible, setCCSwitchVisible] = useState(false);
   const [ccSwitchKey, setCCSwitchKey] = useState('');
+  const credentialModeEnabled =
+    statusState?.status?.token_username_password_mode_enabled === true;
+  const hasCredentialData = tokensData.tokens.some(isCredentialToken);
+  const showCredentialUsernameColumn =
+    credentialModeEnabled || hasCredentialData;
+  const showCredentialPasswordColumn =
+    credentialModeEnabled || hasCredentialData;
 
   // Keep latest data for handlers inside notifications
   useEffect(() => {
@@ -227,7 +230,12 @@ function TokensPage() {
       try {
         status = JSON.parse(status);
         serverAddress = status.server_address || '';
-      } catch (_) {}
+      } catch (error) {
+        console.warn(
+          'Failed to parse cached status for token integrations',
+          error,
+        );
+      }
     }
     if (!serverAddress) serverAddress = window.location.origin;
 
@@ -298,7 +306,6 @@ function TokensPage() {
 
     const existing = document.querySelector(selector);
     if (existing) {
-      console.log('Fluent container detected (initial):', existing);
       window.dispatchEvent(
         new CustomEvent('fluent-container:appeared', { detail: existing }),
       );
@@ -320,7 +327,6 @@ function TokensPage() {
           if (isOrContainsTarget(added)) {
             const el = document.querySelector(selector);
             if (el) {
-              console.log('Fluent container appeared:', el);
               window.dispatchEvent(
                 new CustomEvent('fluent-container:appeared', { detail: el }),
               );
@@ -333,7 +339,6 @@ function TokensPage() {
           if (isOrContainsTarget(removed)) {
             const elNow = document.querySelector(selector);
             if (!elNow) {
-              console.log('Fluent container removed');
               window.dispatchEvent(new CustomEvent('fluent-container:removed'));
             }
             break;
@@ -434,7 +439,11 @@ function TokensPage() {
         })}
         t={tokensData.t}
       >
-        <TokensTable {...tokensData} />
+        <TokensTable
+          {...tokensData}
+          showCredentialUsernameColumn={showCredentialUsernameColumn}
+          showCredentialPasswordColumn={showCredentialPasswordColumn}
+        />
       </CardPro>
     </>
   );

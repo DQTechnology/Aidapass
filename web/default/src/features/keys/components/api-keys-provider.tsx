@@ -20,9 +20,9 @@ import React, { useState, useCallback, useRef, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import useDialogState from '@/hooks/use-dialog'
-import { fetchTokenKey, fetchTokenKeysBatch } from '../api'
+import { fetchTokenKey, fetchTokenKeysBatch, fetchTokenPassword } from '../api'
 import { ERROR_MESSAGES } from '../constants'
-import { type ApiKey, type ApiKeysDialogType } from '../types'
+import type { ApiKey, ApiKeysDialogType, CredentialDialogState } from '../types'
 
 type ApiKeysContextType = {
   open: ApiKeysDialogType | null
@@ -39,6 +39,12 @@ type ApiKeysContextType = {
   loadingKeys: Record<number, boolean>
   copiedKeyId: number | null
   markKeyCopied: (id: number) => void
+  credentialDialog: CredentialDialogState | null
+  openCredentialDialog: (dialog: CredentialDialogState) => void
+  closeCredentialDialog: () => void
+  resolveCredentialPassword: (id: number) => Promise<string | null>
+  resolvedPasswords: Record<number, string>
+  loadingPasswords: Record<number, boolean>
 }
 
 const ApiKeysContext = React.createContext<ApiKeysContextType | null>(null)
@@ -53,6 +59,17 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
   const [resolvedKeys, setResolvedKeys] = useState<Record<number, string>>({})
   const [loadingKeys, setLoadingKeys] = useState<Record<number, boolean>>({})
   const pendingRequests = useRef<Record<number, Promise<string | null>>>({})
+  const [resolvedPasswords, setResolvedPasswords] = useState<
+    Record<number, string>
+  >({})
+  const [loadingPasswords, setLoadingPasswords] = useState<
+    Record<number, boolean>
+  >({})
+  const pendingPasswordRequests = useRef<
+    Record<number, Promise<string | null>>
+  >({})
+  const [credentialDialog, setCredentialDialog] =
+    useState<CredentialDialogState | null>(null)
 
   const [copiedKeyId, setCopiedKeyId] = useState<number | null>(null)
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -69,6 +86,14 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
 
   const triggerRefresh = useCallback(() => {
     setRefreshTrigger((prev) => prev + 1)
+  }, [])
+
+  const openCredentialDialog = useCallback((dialog: CredentialDialogState) => {
+    setCredentialDialog(dialog)
+  }, [])
+
+  const closeCredentialDialog = useCallback(() => {
+    setCredentialDialog(null)
   }, [])
 
   const resolveRealKey = useCallback(
@@ -152,6 +177,46 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
     [resolvedKeys, t]
   )
 
+  const resolveCredentialPassword = useCallback(
+    async (id: number): Promise<string | null> => {
+      if (resolvedPasswords[id]) return resolvedPasswords[id]
+      if (id in pendingPasswordRequests.current) {
+        return pendingPasswordRequests.current[id]
+      }
+
+      const request = (async () => {
+        setLoadingPasswords((prev) => ({ ...prev, [id]: true }))
+        try {
+          const res = await fetchTokenPassword(id)
+          if (res.success && res.data?.password) {
+            const password = res.data.password
+            setResolvedPasswords((prev) => ({
+              ...prev,
+              [id]: password,
+            }))
+            return password
+          }
+          toast.error(res.message || t(ERROR_MESSAGES.UNEXPECTED))
+          return null
+        } catch {
+          toast.error(t(ERROR_MESSAGES.UNEXPECTED))
+          return null
+        } finally {
+          delete pendingPasswordRequests.current[id]
+          setLoadingPasswords((prev) => {
+            const next = { ...prev }
+            delete next[id]
+            return next
+          })
+        }
+      })()
+
+      pendingPasswordRequests.current[id] = request
+      return request
+    },
+    [resolvedPasswords, t]
+  )
+
   return (
     <ApiKeysContext
       value={{
@@ -169,6 +234,12 @@ export function ApiKeysProvider({ children }: { children: React.ReactNode }) {
         loadingKeys,
         copiedKeyId,
         markKeyCopied,
+        credentialDialog,
+        openCredentialDialog,
+        closeCredentialDialog,
+        resolveCredentialPassword,
+        resolvedPasswords,
+        loadingPasswords,
       }}
     >
       {children}

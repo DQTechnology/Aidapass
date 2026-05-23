@@ -33,6 +33,15 @@ export async function fetchTokenKey(tokenId) {
   return data.key;
 }
 
+export async function fetchTokenPassword(tokenId) {
+  const response = await API.post(`/api/token/${tokenId}/password`);
+  const { success, data, message } = response.data || {};
+  if (!success || !data?.password) {
+    throw new Error(message || 'Failed to fetch token password');
+  }
+  return data.password;
+}
+
 /**
  * 批量获取多个令牌的真实 key
  * @param {number[]} tokenIds

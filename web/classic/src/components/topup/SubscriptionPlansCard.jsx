@@ -30,10 +30,17 @@ import {
   Tooltip,
   Typography,
 } from '@douyinfe/semi-ui';
-import { API, showError, showSuccess, renderQuota } from '../../helpers';
+import {
+  API,
+  showError,
+  showInfo,
+  showSuccess,
+  renderQuota,
+} from '../../helpers';
 import { getCurrencyConfig } from '../../helpers/render';
 import { RefreshCw, Sparkles } from 'lucide-react';
 import SubscriptionPurchaseModal from './modals/SubscriptionPurchaseModal';
+import WeChatPayQRCodeModal from './modals/WeChatPayQRCodeModal';
 import {
   formatSubscriptionDuration,
   formatSubscriptionResetPeriod,
@@ -89,6 +96,8 @@ const SubscriptionPlansCard = ({
   const [paying, setPaying] = useState(false);
   const [selectedEpayMethod, setSelectedEpayMethod] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [wechatPayOpen, setWechatPayOpen] = useState(false);
+  const [wechatPayData, setWechatPayData] = useState(null);
 
   const epayMethods = useMemo(() => getEpayMethods(payMethods), [payMethods]);
 
@@ -111,6 +120,47 @@ const SubscriptionPlansCard = ({
     } finally {
       setRefreshing(false);
     }
+  };
+
+  const handleWeChatPayCancel = () => {
+    setWechatPayOpen(false);
+    setWechatPayData(null);
+  };
+
+  const handleWeChatPaySuccess = async () => {
+    let refreshFailed = false;
+
+    try {
+      await reloadSubscriptionSelf?.();
+    } catch {
+      refreshFailed = true;
+    }
+
+    showSuccess(t('支付成功'));
+    if (refreshFailed) {
+      showInfo(t('刷新失败'));
+    }
+  };
+
+  const handleWeChatPayFailed = () => {
+    showError(t('支付失败'));
+  };
+
+  const handleWeChatPayExpired = () => {
+    showInfo(t('二维码已过期'));
+  };
+
+  const fetchSubscriptionPaymentStatus = async () => {
+    if (!wechatPayData?.trade_no) {
+      return null;
+    }
+
+    const res = await API.get(
+      `/api/subscription/pay/status?trade_no=${encodeURIComponent(
+        wechatPayData.trade_no,
+      )}`,
+    );
+    return res.data?.data?.status || null;
   };
 
   const payStripe = async () => {
@@ -181,6 +231,13 @@ const SubscriptionPlansCard = ({
         payment_method: selectedEpayMethod,
       });
       if (res.data?.message === 'success') {
+        if (res.data?.data?.display_mode === 'qr_code') {
+          setWechatPayData(res.data.data);
+          setWechatPayOpen(true);
+          closeBuy();
+          return;
+        }
+
         submitEpayForm({ url: res.data.url, params: res.data.data });
         showSuccess(t('已发起支付'));
         closeBuy();
@@ -684,6 +741,17 @@ const SubscriptionPlansCard = ({
         onPayStripe={payStripe}
         onPayCreem={payCreem}
         onPayEpay={payEpay}
+      />
+
+      <WeChatPayQRCodeModal
+        t={t}
+        visible={wechatPayOpen}
+        payData={wechatPayData}
+        onCancel={handleWeChatPayCancel}
+        fetchStatus={fetchSubscriptionPaymentStatus}
+        onSuccess={handleWeChatPaySuccess}
+        onFailed={handleWeChatPayFailed}
+        onExpired={handleWeChatPayExpired}
       />
     </>
   );

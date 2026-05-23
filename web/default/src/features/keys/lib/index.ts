@@ -27,3 +27,8 @@ export {
   transformFormDataToPayload,
   transformApiKeyToFormDefaults,
 } from './api-key-form'
+export {
+  buildCredentialSecretFromCreateResult,
+  encodeBasicAuthHeader,
+  isCredentialApiKey,
+} from './credentials'

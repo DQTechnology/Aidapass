@@ -25,6 +25,7 @@ import type {
   CreateUserSubscriptionRequest,
   SubscriptionPayResponse,
   SubscriptionPayRequest,
+  SubscriptionPaymentStatusResponse,
   SelfSubscriptionData,
 } from './types'
 
@@ -166,6 +167,15 @@ export async function paySubscriptionEpay(
     ...res.data,
     url: res.data.url || (res as unknown as { url?: string }).url,
   }
+}
+
+export async function getSubscriptionPaymentStatus(
+  tradeNo: string
+): Promise<ApiResponse<SubscriptionPaymentStatusResponse>> {
+  const res = await api.get(
+    `/api/subscription/pay/status?trade_no=${encodeURIComponent(tradeNo)}`
+  )
+  return res.data
 }
 
 // ============================================================================

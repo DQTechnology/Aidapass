@@ -27,6 +27,7 @@ import {
   ArrowRightLeft,
   Copy,
   Link,
+  KeyRound,
   Loader2,
   MoreHorizontal as DotsHorizontalIcon,
 } from 'lucide-react'
@@ -55,6 +56,7 @@ import { resolveChatUrl, type ChatPreset } from '@/features/chat/lib/chat-links'
 import { sendToFluent } from '@/features/chat/lib/send-to-fluent'
 import { updateApiKeyStatus } from '../api'
 import { API_KEY_STATUS, ERROR_MESSAGES, SUCCESS_MESSAGES } from '../constants'
+import { isCredentialApiKey } from '../lib'
 import { apiKeySchema } from '../types'
 import { useApiKeys } from './api-keys-provider'
 
@@ -94,8 +96,10 @@ export function DataTableRowActions<TData>({
     triggerRefresh,
     setResolvedKey,
     resolveRealKey,
+    openCredentialDialog,
   } = useApiKeys()
   const isEnabled = apiKey.status === API_KEY_STATUS.ENABLED
+  const isCredential = isCredentialApiKey(apiKey)
   const { chatPresets, serverAddress } = useChatPresets()
   const [isTogglingStatus, setIsTogglingStatus] = useState(false)
 
@@ -222,11 +226,26 @@ export function DataTableRowActions<TData>({
               if (ok) toast.success(t('Copied'))
             }}
           >
-            {t('Copy Key')}
+            {t('Copy API Key')}
             <DropdownMenuShortcut>
               <Copy size={16} />
             </DropdownMenuShortcut>
           </DropdownMenuItem>
+          {isCredential && (
+            <DropdownMenuItem
+              onClick={() =>
+                openCredentialDialog({
+                  source: 'recover',
+                  token: apiKey,
+                })
+              }
+            >
+              {t('Recover password')}
+              <DropdownMenuShortcut>
+                <KeyRound size={16} />
+              </DropdownMenuShortcut>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             onClick={async () => {
               const realKey = await resolveRealKey(apiKey.id)

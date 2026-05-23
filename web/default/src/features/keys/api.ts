@@ -24,6 +24,9 @@ import type {
   GetApiKeysResponse,
   SearchApiKeysParams,
   ApiKeyFormData,
+  ApiKeyCreateResponseData,
+  TokenKeyResponse,
+  TokenPasswordResponse,
 } from './types'
 
 // ============================================================================
@@ -42,7 +45,7 @@ export async function getApiKeys(
 // Search API keys by keyword or token (with pagination)
 export async function searchApiKeys(
   params: SearchApiKeysParams
-): Promise<{ success: boolean; message?: string; data?: ApiKey[] }> {
+): Promise<GetApiKeysResponse> {
   const { keyword = '', token = '', p, size } = params
   const queryParams = new URLSearchParams()
   if (keyword) queryParams.set('keyword', keyword)
@@ -62,7 +65,7 @@ export async function getApiKey(id: number): Promise<ApiResponse<ApiKey>> {
 // Create a new API key
 export async function createApiKey(
   data: ApiKeyFormData
-): Promise<ApiResponse<ApiKey>> {
+): Promise<ApiResponse<ApiKeyCreateResponseData>> {
   const res = await api.post('/api/token/', data)
   return res.data
 }
@@ -101,8 +104,15 @@ export async function updateApiKeyStatus(
 // Fetch the real (unmasked) key for a token by ID
 export async function fetchTokenKey(
   id: number
-): Promise<{ success: boolean; message?: string; data?: { key: string } }> {
+): Promise<ApiResponse<TokenKeyResponse>> {
   const res = await api.post(`/api/token/${id}/key`)
+  return res.data
+}
+
+export async function fetchTokenPassword(
+  id: number
+): Promise<ApiResponse<TokenPasswordResponse>> {
+  const res = await api.post(`/api/token/${id}/password`)
   return res.data
 }
 

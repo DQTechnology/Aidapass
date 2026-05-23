@@ -26,6 +26,9 @@ export const apiKeySchema = z.object({
   id: z.number(),
   name: z.string(),
   key: z.string(),
+  username: z.string().nullish().default(''),
+  password: z.string().nullish().default(''),
+  credential_type: z.string().nullish().default(''),
   status: z.number(), // 1: enabled, 2: disabled, 3: expired, 4: exhausted
   remain_quota: z.number(),
   used_quota: z.number(),
@@ -57,6 +60,22 @@ export interface ApiResponse<T = unknown> {
   success: boolean
   message?: string
   data?: T
+}
+
+export interface ApiKeyCreateResponseData {
+  token_id: number
+  mode: 'token' | 'credential'
+  username?: string
+  password?: string
+  credential_type?: string
+}
+
+export interface TokenKeyResponse {
+  key: string
+}
+
+export interface TokenPasswordResponse {
+  password: string
 }
 
 export interface GetApiKeysParams {
@@ -93,6 +112,24 @@ export interface ApiKeyFormData {
   group: string
   cross_group_retry: boolean
 }
+
+export interface CredentialSecretEntry {
+  tokenId: number
+  name: string
+  username: string
+  password: string
+  credentialType: string
+}
+
+export type CredentialDialogState =
+  | {
+      source: 'create'
+      entries: CredentialSecretEntry[]
+    }
+  | {
+      source: 'recover'
+      token: ApiKey
+    }
 
 // ============================================================================
 // Dialog Types

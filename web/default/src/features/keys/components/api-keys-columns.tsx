@@ -129,10 +129,10 @@ export function useApiKeysColumns(): ColumnDef<ApiKey>[] {
     {
       id: 'key',
       accessorKey: 'key',
-      header: t('API Key'),
+      header: t('API Access'),
       cell: ({ row }) => <ApiKeyCell apiKey={row.original} />,
       enableSorting: false,
-      meta: { label: t('API Key') },
+      meta: { label: t('API Access') },
     },
     {
       id: 'quota',

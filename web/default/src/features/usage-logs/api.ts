@@ -24,6 +24,7 @@ import type {
   GetLogStatsParams,
   GetLogStatsResponse,
   GetMidjourneyLogsParams,
+  GetRawInputResponse,
   GetTaskLogsParams,
   UserInfo,
 } from './types'
@@ -87,6 +88,16 @@ export async function getUserInfo(
   userId: number
 ): Promise<{ success: boolean; message?: string; data?: UserInfo }> {
   const res = await api.get(`/api/user/${userId}`)
+  return res.data
+}
+
+export async function getLogRawInput(
+  requestId: string
+): Promise<GetRawInputResponse> {
+  const res = await api.get(`/api/log/raw/${encodeURIComponent(requestId)}`, {
+    skipBusinessError: true,
+    skipErrorHandler: true,
+  } as Record<string, unknown>)
   return res.data
 }
 

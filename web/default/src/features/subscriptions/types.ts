@@ -106,8 +106,21 @@ export interface SubscriptionPayResponse {
     order_id?: string
     token?: string
     token_expires_at?: number | string
+    provider?: string
+    display_mode?: 'qr_code'
+    trade_no?: string
+    payment_method?: string
+    code_url?: string
+    total_fee?: number
+    expire_at?: number
+    poll_interval_seconds?: number
+    status?: string
   }
   url?: string
+}
+
+export interface SubscriptionPaymentStatusResponse {
+  status?: 'pending' | 'success' | 'failed' | 'expired' | string
 }
 
 export interface CreateUserSubscriptionRequest {

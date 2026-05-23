@@ -301,6 +301,32 @@ export interface GetLogStatsResponse {
   data?: LogStatistics
 }
 
+export interface RawInputPayload {
+  request_id: string
+  created_at?: number
+  expires_at?: number
+  capture_status?: string
+  user_id?: number
+  token_id?: number
+  requested_model_name?: string
+  final_model_name?: string
+  request_path?: string
+  payload_encoding?: string
+  payload_size?: number
+  payload_sha256?: string
+  channel_id?: number
+  retry_count?: number
+  enriched_at?: number
+  failure_reason?: string
+  payload?: unknown
+}
+
+export interface GetRawInputResponse {
+  success: boolean
+  message?: string
+  data?: RawInputPayload
+}
+
 // ============================================================================
 // Drawing Log Types
 // ============================================================================

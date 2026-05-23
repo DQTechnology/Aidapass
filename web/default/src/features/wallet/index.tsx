@@ -18,15 +18,18 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import { getSelf } from '@/lib/api'
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { SectionPageLayout } from '@/components/layout'
+import { getWalletPaymentStatus } from './api'
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
 import { PaymentConfirmDialog } from './components/dialogs/payment-confirm-dialog'
 import { TransferDialog } from './components/dialogs/transfer-dialog'
+import { WeChatPayQrDialog } from './components/dialogs/wechat-pay-qr-dialog'
 import { RechargeFormCard } from './components/recharge-form-card'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
 import { WalletStatsCard } from './components/wallet-stats-card'
@@ -50,6 +53,7 @@ import type {
   PaymentMethod,
   PresetAmount,
   CreemProduct,
+  QrCodePaymentData,
 } from './types'
 
 interface WalletProps {
@@ -72,6 +76,10 @@ export function Wallet(props: WalletProps) {
   const [creemDialogOpen, setCreemDialogOpen] = useState(false)
   const [selectedCreemProduct, setSelectedCreemProduct] =
     useState<CreemProduct | null>(null)
+  const [wechatPayData, setWechatPayData] = useState<QrCodePaymentData | null>(
+    null
+  )
+  const [wechatPayOpen, setWechatPayOpen] = useState(false)
   const [showSubscriptionPanel, setShowSubscriptionPanel] = useState(true)
 
   const { status } = useStatus()
@@ -186,11 +194,18 @@ export function Wallet(props: WalletProps) {
     if (!selectedPaymentMethod) return
 
     const isPancake = isWaffoPancakePayment(selectedPaymentMethod.type)
-    const success = isPancake
-      ? await processWaffoPancakePayment(topupAmount)
+    const result = isPancake
+      ? { success: await processWaffoPancakePayment(topupAmount) }
       : await processPayment(topupAmount, selectedPaymentMethod.type)
 
-    if (success) {
+    if (result.qrCodePayment) {
+      setConfirmDialogOpen(false)
+      setWechatPayData(result.qrCodePayment)
+      setWechatPayOpen(true)
+      return
+    }
+
+    if (result.success) {
       setConfirmDialogOpen(false)
       await fetchUser()
     }
@@ -256,6 +271,28 @@ export function Wallet(props: WalletProps) {
     },
     []
   )
+
+  const fetchWalletPaymentStatus = useCallback(async () => {
+    if (!wechatPayData?.trade_no) {
+      return null
+    }
+
+    const response = await getWalletPaymentStatus(wechatPayData.trade_no)
+    return response.data?.status || null
+  }, [wechatPayData?.trade_no])
+
+  const handleWeChatPaySuccess = useCallback(async () => {
+    await fetchUser()
+    toast.success(t('Payment successful'))
+  }, [fetchUser, t])
+
+  const handleWeChatPayFailed = useCallback(() => {
+    toast.error(t('Payment failed'))
+  }, [t])
+
+  const handleWeChatPayExpired = useCallback(() => {
+    toast.info(t('QR code expired'))
+  }, [t])
 
   return (
     <>
@@ -360,6 +397,21 @@ export function Wallet(props: WalletProps) {
         onConfirm={handleCreemConfirm}
         product={selectedCreemProduct}
         processing={creemProcessing}
+      />
+
+      <WeChatPayQrDialog
+        open={wechatPayOpen}
+        payData={wechatPayData}
+        onOpenChange={(open) => {
+          setWechatPayOpen(open)
+          if (!open) {
+            setWechatPayData(null)
+          }
+        }}
+        fetchStatus={fetchWalletPaymentStatus}
+        onSuccess={handleWeChatPaySuccess}
+        onFailed={handleWeChatPayFailed}
+        onExpired={handleWeChatPayExpired}
       />
     </>
   )
