@@ -47,7 +47,6 @@ interface InvoicesTableProps {
 interface InvoicesTableData {
   items: InvoiceTopUpRow[]
   total: number
-  error: boolean
 }
 
 export function InvoicesTable(props: InvoicesTableProps) {
@@ -72,36 +71,39 @@ export function InvoicesTable(props: InvoicesTableProps) {
   const page = pagination.pageIndex + 1
   const pageSize = pagination.pageSize
 
-  const { data, isLoading, isFetching } = useQuery<InvoicesTableData>({
+  const { data, error, isError, isLoading, isFetching } = useQuery<
+    InvoicesTableData,
+    Error
+  >({
     queryKey: [INVOICES_QUERY_KEY, page, pageSize, props.refreshKey],
     queryFn: async () => {
-      const fail = (message?: string | null): InvoicesTableData => {
-        toast.error(
-          translateInvoiceApiError(message, 'Failed to load invoices', t)
-        )
-
-        return { items: [], total: 0, error: true }
-      }
+      const fallbackMessage = 'Failed to load invoices'
+      let result
 
       try {
-        const result = await listInvoices({
+        result = await listInvoices({
           p: page,
           page_size: pageSize,
         })
-
-        if (!result.success) {
-          return fail(result.message)
-        }
-
-        return {
-          items: result.data?.items || [],
-          total: result.data?.total || 0,
-          error: false,
-        }
       } catch (error) {
-        return fail(
-          error instanceof Error ? error.message : 'Failed to load invoices'
+        throw new Error(
+          translateInvoiceApiError(
+            error instanceof Error ? error.message : fallbackMessage,
+            fallbackMessage,
+            t
+          )
         )
+      }
+
+      if (!result.success) {
+        throw new Error(
+          translateInvoiceApiError(result.message, fallbackMessage, t)
+        )
+      }
+
+      return {
+        items: result.data?.items || [],
+        total: result.data?.total || 0,
       }
     },
     placeholderData: (previousData) => previousData,
@@ -109,7 +111,7 @@ export function InvoicesTable(props: InvoicesTableProps) {
 
   const rows = data?.items || []
   const pageCount = Math.ceil((data?.total || 0) / pageSize)
-  const hasLoadError = data?.error ?? false
+  const showErrorEmpty = isError && rows.length === 0
 
   const table = useReactTable({
     data: rows,
@@ -130,6 +132,14 @@ export function InvoicesTable(props: InvoicesTableProps) {
     ensurePageInRange(pageCount)
   }, [pageCount, ensurePageInRange])
 
+  useEffect(() => {
+    if (!isError) return
+
+    toast.error(
+      error instanceof Error ? error.message : t('Failed to load invoices')
+    )
+  }, [error, isError, t])
+
   return (
     <DataTablePage
       table={table}
@@ -137,12 +147,12 @@ export function InvoicesTable(props: InvoicesTableProps) {
       isLoading={isLoading}
       isFetching={isFetching}
       emptyTitle={
-        hasLoadError
+        showErrorEmpty
           ? t('Failed to load invoices')
           : t('No Invoiceable Orders Found')
       }
       emptyDescription={
-        hasLoadError
+        showErrorEmpty
           ? t('Please refresh the page or try again later.')
           : t('Completed top-up orders that can be invoiced will appear here.')
       }

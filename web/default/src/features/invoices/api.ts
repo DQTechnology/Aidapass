@@ -31,7 +31,10 @@ export async function listInvoices(
   const { p = 1, page_size = 20 } = params
   const res = await api.get(
     `/api/user/invoices?p=${p}&page_size=${page_size}`,
-    { skipBusinessError: true } as Record<string, unknown>
+    {
+      skipBusinessError: true,
+      skipErrorHandler: true,
+    } as Record<string, unknown>
   )
   return res.data
 }
