@@ -56,6 +56,7 @@ const TokensTable = (tokensData) => {
     setShowEdit,
     refresh,
     groupRatios,
+    credentialModeEnabled,
     showCredentialUsernameColumn,
     showCredentialPasswordColumn,
     t,
@@ -83,6 +84,7 @@ const TokensTable = (tokensData) => {
       setShowEdit,
       refresh,
       groupRatios,
+      credentialModeEnabled,
       showCredentialUsernameColumn,
       showCredentialPasswordColumn,
     });
@@ -106,6 +108,7 @@ const TokensTable = (tokensData) => {
     setShowEdit,
     refresh,
     groupRatios,
+    credentialModeEnabled,
     showCredentialUsernameColumn,
     showCredentialPasswordColumn,
   ]);

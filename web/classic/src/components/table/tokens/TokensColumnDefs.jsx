@@ -590,6 +590,7 @@ export const getTokensColumns = ({
   groupRatios = {},
   showCredentialUsernameColumn = false,
   showCredentialPasswordColumn = false,
+  credentialModeEnabled = false,
 }) => {
   const columns = [
     {

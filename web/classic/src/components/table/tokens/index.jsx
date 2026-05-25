@@ -442,6 +442,7 @@ function TokensPage() {
       >
         <TokensTable
           {...tokensData}
+          credentialModeEnabled={credentialModeEnabled}
           showCredentialUsernameColumn={showCredentialUsernameColumn}
           showCredentialPasswordColumn={showCredentialPasswordColumn}
         />
