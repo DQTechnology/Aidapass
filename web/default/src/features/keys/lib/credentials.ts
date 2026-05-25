@@ -25,7 +25,13 @@ import type {
 export function isCredentialApiKey(
   apiKey: Pick<ApiKey, 'username' | 'credential_type'>
 ): boolean {
-  return Boolean(apiKey.username?.trim() && apiKey.credential_type?.trim())
+  return Boolean(apiKey.username?.trim() || apiKey.credential_type?.trim())
+}
+
+export function filterApiKeyCopyableKeys<
+  T extends Pick<ApiKey, 'username' | 'credential_type'>,
+>(apiKeys: T[]): T[] {
+  return apiKeys.filter((apiKey) => !isCredentialApiKey(apiKey))
 }
 
 export function buildCredentialSecretFromCreateResult(

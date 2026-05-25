@@ -4625,6 +4625,9 @@
     "View and request invoices for completed top-up orders": "Consultez et demandez des factures pour les commandes de recharge terminées",
     "View Details": "Voir les détails",
     "Waffo": "Waffo",
-    "Waffo Pancake": "Waffo Pancake"
+    "Waffo Pancake": "Waffo Pancake",
+    "Enable token username/password mode": "Activer le mode nom d'utilisateur/mot de passe du jeton",
+    "Issue newly created API keys as Basic Authentication username/password credentials. Existing keys remain unchanged.": "Emettre les nouvelles cles API sous forme d'identifiants Basic Authentication avec nom d'utilisateur et mot de passe. Les cles existantes restent inchangees.",
+    "No token API keys selected": "Aucune cle API avec jeton selectionnee"
   }
 }

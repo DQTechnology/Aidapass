@@ -4625,6 +4625,9 @@
     "View and request invoices for completed top-up orders": "Просматривайте и запрашивайте счета для завершенных заказов пополнения",
     "View Details": "Подробнее",
     "Waffo": "Waffo",
-    "Waffo Pancake": "Waffo Pancake"
+    "Waffo Pancake": "Waffo Pancake",
+    "Enable token username/password mode": "Включить режим имени пользователя/пароля для токена",
+    "Issue newly created API keys as Basic Authentication username/password credentials. Existing keys remain unchanged.": "Новые API-ключи будут выпускаться как учетные данные Basic Authentication с именем пользователя и паролем. Существующие ключи не изменяются.",
+    "No token API keys selected": "Не выбраны API-ключи с токеном"
   }
 }

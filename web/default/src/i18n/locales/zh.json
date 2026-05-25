@@ -4625,6 +4625,9 @@
     "View and request invoices for completed top-up orders": "查看并申请已完成充值订单的发票",
     "View Details": "查看详情",
     "Waffo": "Waffo",
-    "Waffo Pancake": "Waffo Pancake"
+    "Waffo Pancake": "Waffo Pancake",
+    "Enable token username/password mode": "启用令牌用户名/密码模式",
+    "Issue newly created API keys as Basic Authentication username/password credentials. Existing keys remain unchanged.": "将新创建的 API Key 签发为 Basic Authentication 用户名/密码凭据。现有 Key 保持不变。",
+    "No token API keys selected": "未选择普通 token API Key"
   }
 }

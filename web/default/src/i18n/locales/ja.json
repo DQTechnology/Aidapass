@@ -4625,6 +4625,9 @@
     "View and request invoices for completed top-up orders": "完了済みチャージ注文の請求書を確認・申請",
     "View Details": "詳細を表示",
     "Waffo": "Waffo",
-    "Waffo Pancake": "Waffo Pancake"
+    "Waffo Pancake": "Waffo Pancake",
+    "Enable token username/password mode": "トークンのユーザー名/パスワードモードを有効にする",
+    "Issue newly created API keys as Basic Authentication username/password credentials. Existing keys remain unchanged.": "新規作成される API キーを Basic Authentication のユーザー名/パスワード認証情報として発行します。既存のキーは変更されません。",
+    "No token API keys selected": "トークン API キーが選択されていません"
   }
 }

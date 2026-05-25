@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState, useRef, useContext } from 'react';
 import {
   Button,
   Form,
@@ -38,14 +38,17 @@ import {
   removeTrailingSlash,
   showError,
   showSuccess,
+  setStatusData,
   toBoolean,
 } from '../../helpers';
 import axios from 'axios';
 import { useTranslation } from 'react-i18next';
+import { StatusContext } from '../../context/Status';
 import CustomOAuthSetting from './CustomOAuthSetting';
 
 const SystemSetting = () => {
   const { t } = useTranslation();
+  const [, statusDispatch] = useContext(StatusContext);
   let [inputs, setInputs] = useState({
     PasswordLoginEnabled: '',
     PasswordRegisterEnabled: '',
@@ -291,6 +294,25 @@ const SystemSetting = () => {
         newInputs[opt.key] = opt.value;
       });
       setInputs(newInputs);
+      if (
+        options.some(
+          (opt) => opt.key === 'token_setting.username_password_mode_enabled',
+        )
+      ) {
+        try {
+          const statusRes = await API.get('/api/status');
+          if (statusRes.data.success) {
+            const data = statusRes.data.data;
+            statusDispatch({ type: 'set', payload: data });
+            setStatusData(data);
+          }
+        } catch (error) {
+          console.error(
+            'Failed to refresh status after token mode update',
+            error,
+          );
+        }
+      }
     } catch (error) {
       showError(t('更新失败'));
     }

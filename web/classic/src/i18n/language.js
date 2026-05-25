@@ -17,15 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
-export const supportedLanguages = [
-  'zh-CN',
-  'zh-TW',
-  'en',
-  'fr',
-  'ru',
-  'ja',
-  'vi',
-];
+export const supportedLanguages = ['zh-CN', 'en'];
 
 export const normalizeLanguage = (language) => {
   if (!language) {
@@ -45,17 +37,17 @@ export const normalizeLanguage = (language) => {
   }
 
   if (
-    lower === 'zh-tw' ||
     lower === 'zh-hk' ||
     lower === 'zh-mo' ||
+    lower === 'zh-tw' ||
     lower.startsWith('zh-hant')
   ) {
-    return 'zh-TW';
+    return 'zh-CN';
   }
 
   const matchedLanguage = supportedLanguages.find(
     (supportedLanguage) => supportedLanguage.toLowerCase() === lower,
   );
 
-  return matchedLanguage || normalized;
+  return matchedLanguage || 'en';
 };

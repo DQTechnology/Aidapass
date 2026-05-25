@@ -29,6 +29,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import { DataTableBulkActions as BulkActionsToolbar } from '@/components/data-table'
+import { filterApiKeyCopyableKeys } from '../lib'
 import { type ApiKey } from '../types'
 import { ApiKeysMultiDeleteDialog } from './api-keys-multi-delete-dialog'
 import { useApiKeys } from './api-keys-provider'
@@ -45,18 +46,26 @@ export function DataTableBulkActions<TData>({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [isCopying, setIsCopying] = useState(false)
   const selectedRows = table.getFilteredSelectedRowModel().rows
+  const selectedApiKeys = selectedRows.map((row) => row.original as ApiKey)
+  const copyableApiKeys = filterApiKeyCopyableKeys(selectedApiKeys)
+  const copyTooltip =
+    copyableApiKeys.length > 0
+      ? t('Copy selected keys')
+      : t('No token API keys selected')
 
   const handleBatchCopy = useCallback(async () => {
-    if (selectedRows.length === 0) return
+    if (copyableApiKeys.length === 0) {
+      toast.info(t('No token API keys selected'))
+      return
+    }
 
     setIsCopying(true)
     try {
-      const ids = selectedRows.map((row) => (row.original as ApiKey).id)
+      const ids = copyableApiKeys.map((apiKey) => apiKey.id)
       const keysMap = await resolveRealKeysBatch(ids)
 
       const lines: string[] = []
-      for (const row of selectedRows) {
-        const apiKey = row.original as ApiKey
+      for (const apiKey of copyableApiKeys) {
         const realKey = keysMap[apiKey.id]
         if (realKey) {
           lines.push(`${apiKey.name}\t${realKey}`)
@@ -76,7 +85,7 @@ export function DataTableBulkActions<TData>({
     } finally {
       setIsCopying(false)
     }
-  }, [selectedRows, resolveRealKeysBatch, t])
+  }, [copyableApiKeys, resolveRealKeysBatch, t])
 
   return (
     <>
@@ -89,8 +98,8 @@ export function DataTableBulkActions<TData>({
                 size='icon'
                 className='size-8'
                 onClick={handleBatchCopy}
-                disabled={isCopying}
-                aria-label={t('Copy selected keys')}
+                disabled={isCopying || copyableApiKeys.length === 0}
+                aria-label={copyTooltip}
               />
             }
           >
@@ -101,7 +110,7 @@ export function DataTableBulkActions<TData>({
             )}
           </TooltipTrigger>
           <TooltipContent>
-            <p>{t('Copy selected keys')}</p>
+            <p>{copyTooltip}</p>
           </TooltipContent>
         </Tooltip>
 

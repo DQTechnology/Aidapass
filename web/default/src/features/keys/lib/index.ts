@@ -30,5 +30,6 @@ export {
 export {
   buildCredentialSecretFromCreateResult,
   encodeBasicAuthHeader,
+  filterApiKeyCopyableKeys,
   isCredentialApiKey,
 } from './credentials'

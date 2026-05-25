@@ -4625,6 +4625,9 @@
     "View and request invoices for completed top-up orders": "Xem và yêu cầu hóa đơn cho các đơn nạp tiền đã hoàn tất",
     "View Details": "Xem chi tiết",
     "Waffo": "Waffo",
-    "Waffo Pancake": "Waffo Pancake"
+    "Waffo Pancake": "Waffo Pancake",
+    "Enable token username/password mode": "Bật chế độ username/password cho token",
+    "Issue newly created API keys as Basic Authentication username/password credentials. Existing keys remain unchanged.": "Phát hành API key mới dưới dạng thông tin xác thực Basic Authentication bằng username/password. Các key hiện có không thay đổi.",
+    "No token API keys selected": "Chưa chọn API key dạng token"
   }
 }

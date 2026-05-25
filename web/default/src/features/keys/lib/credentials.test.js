@@ -20,6 +20,7 @@ import { describe, expect, test } from 'bun:test'
 import {
   buildCredentialSecretFromCreateResult,
   encodeBasicAuthHeader,
+  filterApiKeyCopyableKeys,
   isCredentialApiKey,
 } from './credentials'
 
@@ -37,7 +38,33 @@ describe('credential helpers', () => {
         username: 'nu1_example',
         credential_type: '',
       })
-    ).toBe(false)
+    ).toBe(true)
+
+    expect(
+      isCredentialApiKey({
+        username: '',
+        credential_type: 'token-wrap-v1',
+      })
+    ).toBe(true)
+  })
+
+  test('filters credential-backed keys out of token copy flows', () => {
+    const plainKey = {
+      id: 1,
+      name: 'plain',
+      username: '',
+      credential_type: '',
+    }
+    const credentialKey = {
+      id: 2,
+      name: 'credential',
+      username: 'nu1_credential',
+      credential_type: 'token-wrap-v1',
+    }
+
+    expect(filterApiKeyCopyableKeys([plainKey, credentialKey])).toEqual([
+      plainKey,
+    ])
   })
 
   test('builds a credential secret entry from create responses', () => {
