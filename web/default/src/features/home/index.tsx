@@ -16,6 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import '@/styles/home.css'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/stores/auth-store'
 import { Markdown } from '@/components/ui/markdown'
@@ -51,7 +52,7 @@ export function Home() {
               title={t('Custom Home Page')}
             />
           ) : (
-            <div className='container mx-auto py-8'>
+            <div className='home-custom-style container mx-auto py-8'>
               <Markdown className='custom-home-content'>{content}</Markdown>
             </div>
           )}
