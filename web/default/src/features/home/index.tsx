@@ -54,6 +54,9 @@ export function Home() {
           ) : (
             <div className='home-custom-style container mx-auto py-8'>
               <Markdown className='custom-home-content'>{content}</Markdown>
+              <p className='home-custom-footer-tips'>
+                服务内测中，仅供向指定用户开放测试
+              </p>
             </div>
           )}
         </main>

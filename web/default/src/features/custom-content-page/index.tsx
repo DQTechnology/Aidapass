@@ -188,6 +188,9 @@ export function CustomContentPage({
         <Markdown className='prose-neutral dark:prose-invert max-w-none'>
           {rawContent}
         </Markdown>
+        <p className='home-custom-footer-tips'>
+          服务内测中，仅供向指定用户开放测试
+        </p>
       </div>
     </PublicLayout>
   )

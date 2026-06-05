@@ -33,6 +33,7 @@
   "confirm that I bear legal responsibility arising from deployment": "confirm that I bear legal responsibility arising from deployment",
   "Confirmed at {{time}} by user #{{userId}}": "Confirmed at {{time}} by user #{{userId}}",
   "Core pricing": "Core pricing",
+  "Creates a Pancake product in the saved store using this plan’s title and price. Requires Waffo Pancake to be fully configured in Payment settings first.": "Creates a Pancake product in the saved store using this plan’s title and price. Requires Waffo Pancake to be fully configured in Payment settings first.",
   "Creating...": "Creating...",
   "Creation failed": "Creation failed",
   "Credentials verification failed": "Credentials verification failed",
@@ -87,7 +88,6 @@
   "MidjourneyPlus": "MidjourneyPlus",
   "MiniMax": "MiniMax",
   "Mint a fresh pair below — or pick an existing one further down. Click Save when ready.": "Mint a fresh pair below — or pick an existing one further down. Click Save when ready.",
-  "Creates a Pancake product in the saved store using this plan’s title and price. Requires Waffo Pancake to be fully configured in Payment settings first.": "Creates a Pancake product in the saved store using this plan’s title and price. Requires Waffo Pancake to be fully configured in Payment settings first.",
   "Mistral": "Mistral",
   "MokaAI": "MokaAI",
   "Moonshot": "Moonshot",
@@ -154,6 +154,7 @@
   "Vertex AI": "Vertex AI",
   "VolcEngine": "VolcEngine",
   "Waffo Aggregator Gateway": "Waffo Aggregator Gateway",
+  "Waffo Pancake": "Waffo Pancake",
   "Waffo Pancake Dashboard": "Waffo Pancake Dashboard",
   "Waffo Pancake MoR": "Waffo Pancake MoR",
   "Waffo Pancake product created": "Waffo Pancake product created",
@@ -173,6 +174,5 @@
   "You have legally obtained authorization for the connected model APIs, accounts, keys, and quotas.": "You have legally obtained authorization for the connected model APIs, accounts, keys, and quotas.",
   "You understand and independently bear legal responsibility arising from deployment, operation, and charging behavior.": "You understand and independently bear legal responsibility arising from deployment, operation, and charging behavior.",
   "You understand this compliance reminder is only for risk notice and does not constitute legal advice, a compliance review conclusion, or a guarantee of the legality of your use of this system; you should consult professional legal or compliance advisors based on your actual business scenario.": "You understand this compliance reminder is only for risk notice and does not constitute legal advice, a compliance review conclusion, or a guarantee of the legality of your use of this system; you should consult professional legal or compliance advisors based on your actual business scenario.",
-  "Zhipu V4": "Zhipu V4",
-  "Waffo Pancake": "Waffo Pancake"
+  "Zhipu V4": "Zhipu V4"
 }

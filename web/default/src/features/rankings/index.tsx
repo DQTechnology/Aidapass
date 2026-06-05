@@ -104,6 +104,9 @@ export function Rankings() {
               />
             </>
           )}
+          <p className='home-custom-footer-tips'>
+            服务内测中，仅供向指定用户开放测试
+          </p>
         </PageTransition>
       </div>
     </PublicLayout>
