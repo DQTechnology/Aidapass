@@ -24,6 +24,10 @@ type SubscriptionCreemPayRequest struct {
 var createSubscriptionCreemCheckout = genCreemLink
 
 func SubscriptionRequestCreemPay(c *gin.Context) {
+	if !requirePaymentCompliance(c) {
+		return
+	}
+
 	var req SubscriptionCreemPayRequest
 
 	// Keep body for debugging consistency (like RequestCreemPay)
@@ -82,13 +86,14 @@ func SubscriptionRequestCreemPay(c *gin.Context) {
 	referenceID := "sub_ref_" + common.Sha1([]byte(reference+time.Now().String()+user.Username))
 
 	order := &model.SubscriptionOrder{
-		UserId:        userID,
-		PlanId:        plan.Id,
-		Money:         plan.PriceAmount,
-		TradeNo:       referenceID,
-		PaymentMethod: model.PaymentMethodCreem,
-		CreateTime:    time.Now().Unix(),
-		Status:        common.TopUpStatusPending,
+		UserId:          userID,
+		PlanId:          plan.Id,
+		Money:           plan.PriceAmount,
+		TradeNo:         referenceID,
+		PaymentMethod:   model.PaymentMethodCreem,
+		PaymentProvider: model.PaymentProviderCreem,
+		CreateTime:      time.Now().Unix(),
+		Status:          common.TopUpStatusPending,
 	}
 	if err := model.CreatePendingSubscriptionOrderUnderCap(order, plan); err != nil {
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "閸掓稑缂撶拋銏犲礋婢惰精瑙?"})
@@ -114,7 +119,7 @@ func SubscriptionRequestCreemPay(c *gin.Context) {
 
 	checkoutURL, err := createSubscriptionCreemCheckout(c.Request.Context(), referenceID, product, user.Email, user.Username)
 	if err != nil {
-		_ = model.ExpireSubscriptionOrder(referenceID, model.PaymentMethodCreem)
+		_ = model.ExpireSubscriptionOrder(referenceID, model.PaymentProviderCreem)
 		logger.LogError(c.Request.Context(), fmt.Sprintf("Creem 鐠併垽妲勯弨顖欑帛闁剧偓甯撮崚娑樼紦婢惰精瑙?trade_no=%s product_id=%s error=%q", referenceID, product.ProductId, err.Error()))
 		c.JSON(http.StatusOK, gin.H{"message": "error", "data": "閹峰鎹ｉ弨顖欑帛婢惰精瑙?"})
 		return

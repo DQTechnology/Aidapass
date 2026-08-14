@@ -21,6 +21,8 @@ type topUpInfoAPIResponse struct {
 }
 
 func TestGetTopUpInfoWechatNativeV2EnablesOnlineTopUpAndFiltersPayMethods(t *testing.T) {
+	confirmPaymentComplianceForTest(t)
+
 	originalProviderMode := setting.PaymentProviderMode
 	originalWeChatAppID := setting.WeChatAppID
 	originalPayAddress := operation_setting.PayAddress

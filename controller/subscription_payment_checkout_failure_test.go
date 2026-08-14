@@ -14,6 +14,7 @@ import (
 
 func TestSubscriptionRequestStripePay_ExpiresLocalOrderWhenCheckoutCreationFails(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 71)
 
 	plan := seedSubscriptionWechatPlan(t, 701, 19.99)
@@ -65,6 +66,7 @@ func TestSubscriptionRequestStripePay_ExpiresLocalOrderWhenCheckoutCreationFails
 
 func TestSubscriptionRequestCreemPay_ExpiresLocalOrderWhenCheckoutCreationFails(t *testing.T) {
 	setupSubscriptionWechatControllerTestDB(t)
+	confirmPaymentComplianceForTest(t)
 	seedTopUpWechatControllerUser(t, 72)
 
 	require.NoError(t, model.DB.Model(&model.User{}).Where("id = ?", 72).Update("email", "creem-user@example.com").Error)

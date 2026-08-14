@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -260,26 +262,28 @@ func extractBasicCredential(authHeader string) (string, string, error) {
 	return username, password, nil
 }
 
+func constantTimeEqualString(left string, right string) bool {
+	leftHash := sha256.Sum256([]byte(left))
+	rightHash := sha256.Sum256([]byte(right))
+	return subtle.ConstantTimeCompare(leftHash[:], rightHash[:]) == 1
+}
+
 func recoverTokenKeyFromBasicAuthorization(authHeader string) (string, error) {
 	username, password, err := extractBasicCredential(authHeader)
 	if err != nil {
 		return "", err
 	}
-	tokenKey, err := common.RecoverTokenFromCredentialV1(username, password)
+	token, err := model.GetTokenByCredentialUsername(username)
 	if err != nil {
-		return "", model.ErrTokenInvalid
-	}
-	token, err := model.GetTokenByKey(tokenKey, false)
-	if err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		if errors.Is(err, model.ErrTokenInvalid) || errors.Is(err, gorm.ErrRecordNotFound) {
 			return "", model.ErrTokenInvalid
 		}
 		return "", fmt.Errorf("%w: %v", model.ErrDatabase, err)
 	}
 	if token == nil ||
 		token.Username != username ||
-		token.Password != password ||
-		token.CredentialType != common.TokenCredentialTypeV1 {
+		token.CredentialType != common.TokenCredentialTypeV1 ||
+		!constantTimeEqualString(password, token.Password) {
 		return "", model.ErrTokenInvalid
 	}
 	return token.Key, nil

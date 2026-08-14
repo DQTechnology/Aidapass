@@ -159,22 +159,24 @@ func extractImageTaskQueryState(taskId string, payload map[string]any) (status s
 	progress = common.Interface2String(state["progress"])
 	if rawStatus == "" {
 		if _, ok := payload["created"]; ok {
-			return string(model.ImageTaskStatusSucceeded), progress, payload, nil
-		}
-		if _, ok := state["url"]; ok {
-			return string(model.ImageTaskStatusSucceeded), progress, data, nil
-		}
-		if _, ok := state["b64_json"]; ok {
-			return string(model.ImageTaskStatusSucceeded), progress, data, nil
+			status = string(model.ImageTaskStatusSucceeded)
+			resultData = payload
+		} else if hasImageTaskContentEntry(state) {
+			status = string(model.ImageTaskStatusSucceeded)
+			resultData = data
 		}
 	}
-	status = string(normalizeAsyncImageTaskStatus(rawStatus))
+	if status == "" {
+		status = string(normalizeAsyncImageTaskStatus(rawStatus))
+	}
 
 	if status == string(model.ImageTaskStatusSucceeded) {
-		if result, ok := state["result"]; ok && result != nil {
-			resultData = result
-		} else {
-			resultData = data
+		if resultData == nil {
+			if result, ok := state["result"]; ok && result != nil {
+				resultData = result
+			} else {
+				resultData = data
+			}
 		}
 		resultData = rewriteImageTaskResultURLs(taskId, resultData)
 	}
@@ -197,26 +199,56 @@ func extractImageTaskQueryState(taskId string, payload map[string]any) (status s
 }
 
 func rewriteImageTaskResultURLs(taskId string, resultData any) any {
-	resultMap, ok := resultData.(map[string]any)
-	if !ok {
+	switch typed := resultData.(type) {
+	case []any:
+		return rewriteImageTaskItemsURLs(taskId, typed)
+	case map[string]any:
+		if hasImageTaskContentEntry(typed) {
+			return rewriteImageTaskItemURL(taskId, typed, 0)
+		}
+		if result, ok := typed["result"]; ok && result != nil {
+			typed["result"] = rewriteImageTaskResultURLs(taskId, result)
+		}
+		if data, ok := typed["data"]; ok && data != nil {
+			typed["data"] = rewriteImageTaskResultURLs(taskId, data)
+		}
+		return typed
+	default:
 		return resultData
 	}
-	items, ok := resultMap["data"].([]any)
-	if !ok {
-		return resultData
-	}
+}
+
+func rewriteImageTaskItemsURLs(taskId string, items []any) []any {
 	for i, item := range items {
 		itemMap, ok := item.(map[string]any)
 		if !ok {
 			continue
 		}
-		if _, exists := itemMap["url"]; exists {
-			itemMap["url"] = buildImageTaskContentURL(taskId, i)
-		}
-		items[i] = itemMap
+		items[i] = rewriteImageTaskItemURL(taskId, itemMap, i)
 	}
-	resultMap["data"] = items
-	return resultMap
+	return items
+}
+
+func rewriteImageTaskItemURL(taskId string, itemMap map[string]any, index int) map[string]any {
+	if !hasImageTaskContentEntry(itemMap) {
+		return itemMap
+	}
+	itemMap["url"] = buildImageTaskContentURL(taskId, index)
+	delete(itemMap, "b64_json")
+	return itemMap
+}
+
+func hasImageTaskContentEntry(itemMap map[string]any) bool {
+	if itemMap == nil {
+		return false
+	}
+	if strings.TrimSpace(common.Interface2String(itemMap["url"])) != "" {
+		return true
+	}
+	if strings.TrimSpace(common.Interface2String(itemMap["b64_json"])) != "" {
+		return true
+	}
+	return false
 }
 
 func buildImageTaskContentURL(taskId string, index int) string {
@@ -239,39 +271,74 @@ func ExtractImageTaskContentURL(imageTask *model.ImageTask, index int) (string, 
 		return "", err
 	}
 
-	var candidates []any
-	if data, ok := payload["data"].(map[string]any); ok {
-		if result, ok := data["result"].(map[string]any); ok {
-			if items, ok := result["data"].([]any); ok {
-				candidates = items
-			}
-		}
-	}
-	if len(candidates) == 0 {
-		if items, ok := payload["data"].([]any); ok {
-			candidates = items
-		}
-	}
-	if len(candidates) == 0 {
-		if items, ok := payload["data"].(map[string]any); ok {
-			if nested, ok := items["data"].([]any); ok {
-				candidates = nested
-			}
-		}
-	}
+	candidates := collectImageTaskContentCandidates(payload)
 	if index >= len(candidates) {
 		return "", fmt.Errorf("image content index out of range: %d", index)
 	}
 
-	itemMap, ok := candidates[index].(map[string]any)
-	if !ok {
-		return "", errors.New("image content entry is invalid")
-	}
+	itemMap := candidates[index]
 	url := common.Interface2String(itemMap["url"])
-	if strings.TrimSpace(url) == "" {
-		return "", errors.New("image content url is empty")
+	if strings.TrimSpace(url) != "" {
+		return url, nil
 	}
-	return url, nil
+
+	b64JSON := common.Interface2String(itemMap["b64_json"])
+	if strings.TrimSpace(b64JSON) != "" {
+		return buildImageTaskDataURL(b64JSON), nil
+	}
+	return "", errors.New("image content source is empty")
+}
+
+func collectImageTaskContentCandidates(payload map[string]any) []map[string]any {
+	var candidates []map[string]any
+	appendItem := func(item any) {
+		itemMap, ok := item.(map[string]any)
+		if !ok || !hasImageTaskContentEntry(itemMap) {
+			return
+		}
+		candidates = append(candidates, itemMap)
+	}
+	appendItems := func(items []any) {
+		for _, item := range items {
+			appendItem(item)
+		}
+	}
+
+	if data, ok := payload["data"].(map[string]any); ok {
+		if result, ok := data["result"].(map[string]any); ok {
+			if items, ok := result["data"].([]any); ok {
+				appendItems(items)
+			} else {
+				appendItem(result)
+			}
+		}
+	}
+	if data, ok := payload["data"]; ok {
+		switch typed := data.(type) {
+		case []any:
+			appendItems(typed)
+		case map[string]any:
+			appendItem(typed)
+			switch nested := typed["data"].(type) {
+			case []any:
+				appendItems(nested)
+			case map[string]any:
+				appendItem(nested)
+			}
+		}
+	}
+	if len(candidates) == 0 {
+		appendItem(payload)
+	}
+	return candidates
+}
+
+func buildImageTaskDataURL(b64JSON string) string {
+	trimmed := strings.TrimSpace(b64JSON)
+	if strings.HasPrefix(strings.ToLower(trimmed), "data:") {
+		return trimmed
+	}
+	return "data:image/png;base64," + trimmed
 }
 
 func ParseImageTaskContentIndex(raw string) (int, error) {

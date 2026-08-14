@@ -10,6 +10,33 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+func setOptionMapValueForMiscTest(t *testing.T, key string, value string) {
+	t.Helper()
+
+	common.OptionMapRWMutex.Lock()
+	originalOptionMap := common.OptionMap
+	var snapshot map[string]string
+	if originalOptionMap != nil {
+		snapshot = make(map[string]string, len(originalOptionMap))
+		for optionKey, optionValue := range originalOptionMap {
+			snapshot[optionKey] = optionValue
+		}
+	}
+	nextOptionMap := make(map[string]string, len(originalOptionMap)+1)
+	for optionKey, optionValue := range originalOptionMap {
+		nextOptionMap[optionKey] = optionValue
+	}
+	nextOptionMap[key] = value
+	common.OptionMap = nextOptionMap
+	common.OptionMapRWMutex.Unlock()
+
+	t.Cleanup(func() {
+		common.OptionMapRWMutex.Lock()
+		common.OptionMap = snapshot
+		common.OptionMapRWMutex.Unlock()
+	})
+}
+
 func TestGetStatusIncludesTokenCredentialModeFlag(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
@@ -49,19 +76,7 @@ func TestGetStatusIncludesTokenCredentialModeFlag(t *testing.T) {
 
 func TestGetAgentSquareContent(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-
-	originalOptionMap := common.OptionMap
-	t.Cleanup(func() {
-		common.OptionMapRWMutex.Lock()
-		common.OptionMap = originalOptionMap
-		common.OptionMapRWMutex.Unlock()
-	})
-
-	common.OptionMapRWMutex.Lock()
-	common.OptionMap = map[string]string{
-		"AgentSquareContent": "<iframe src=\"http://10.86.168.123:3000\"></iframe>",
-	}
-	common.OptionMapRWMutex.Unlock()
+	setOptionMapValueForMiscTest(t, "AgentSquareContent", "<iframe src=\"http://10.86.168.123:3000\"></iframe>")
 
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
@@ -88,19 +103,7 @@ func TestGetAgentSquareContent(t *testing.T) {
 
 func TestGetConfigGuideContent(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-
-	originalOptionMap := common.OptionMap
-	t.Cleanup(func() {
-		common.OptionMapRWMutex.Lock()
-		common.OptionMap = originalOptionMap
-		common.OptionMapRWMutex.Unlock()
-	})
-
-	common.OptionMapRWMutex.Lock()
-	common.OptionMap = map[string]string{
-		"ConfigGuideContent": "<iframe src=\"https://aipass.digquant.com/config-guide/\"></iframe>",
-	}
-	common.OptionMapRWMutex.Unlock()
+	setOptionMapValueForMiscTest(t, "ConfigGuideContent", "<iframe src=\"https://aipass.digquant.com/config-guide/\"></iframe>")
 
 	recorder := httptest.NewRecorder()
 	ctx, _ := gin.CreateTestContext(recorder)
