@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
@@ -29,11 +30,15 @@ func setupImageTaskContentTestDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open("file:image_task_content_test?mode=memory&cache=shared"), &gorm.Config{})
 	require.NoError(t, err)
 
+	originalDB := model.DB
+	originalLogDB := model.LOG_DB
 	model.DB = db
 	model.LOG_DB = db
 	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.ImageTask{}))
 
 	t.Cleanup(func() {
+		model.DB = originalDB
+		model.LOG_DB = originalLogDB
 		sqlDB, err := db.DB()
 		if err == nil {
 			_ = sqlDB.Close()
@@ -101,5 +106,40 @@ func TestGetImageTaskContent_StreamsUpstreamImage(t *testing.T) {
 
 	require.Equal(t, http.StatusOK, rec.Code)
 	assert.Equal(t, "image/png", rec.Header().Get("Content-Type"))
+	cacheControl := strings.ToLower(rec.Header().Get("Cache-Control"))
+	assert.NotContains(t, cacheControl, "public")
+	require.True(t, strings.Contains(cacheControl, "no-store") || strings.Contains(cacheControl, "private"))
+	if strings.Contains(cacheControl, "private") {
+		assert.Contains(t, rec.Header().Values("Vary"), "Authorization")
+	}
+	assert.Equal(t, "png-binary", rec.Body.String())
+}
+
+func TestGetImageTaskContent_StreamsStoredBase64Image(t *testing.T) {
+	setupImageTaskContentTestDB(t)
+
+	require.NoError(t, model.CreateImageTask(&model.ImageTask{
+		TaskID:       "task_content_b64",
+		UserId:       1002,
+		Status:       model.ImageTaskStatusSucceeded,
+		ResponseBody: []byte(`{"code":200,"data":{"status":"success","b64_json":"cG5nLWJpbmFyeQ=="}}`),
+	}))
+
+	gin.SetMode(gin.TestMode)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	req := httptest.NewRequest(http.MethodGet, "/v1/images/tasks/task_content_b64/content/0", nil)
+	c.Request = req
+	c.Params = gin.Params{
+		{Key: "task_id", Value: "task_content_b64"},
+		{Key: "index", Value: "0"},
+	}
+	c.Set("id", 1002)
+
+	GetImageTaskContent(c)
+
+	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "image/png", rec.Header().Get("Content-Type"))
+	assert.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
 	assert.Equal(t, "png-binary", rec.Body.String())
 }

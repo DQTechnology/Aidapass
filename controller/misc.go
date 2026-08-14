@@ -61,6 +61,7 @@ func GetStatus(c *gin.Context) {
 		"linuxdo_minimum_trust_level": common.LinuxDOMinimumTrustLevel,
 		"telegram_oauth":              common.TelegramOAuthEnabled,
 		"telegram_bot_name":           common.TelegramBotName,
+		"theme":                       system_setting.GetThemeSettings().Frontend,
 		"system_name":                 common.SystemName,
 		"logo":                        common.Logo,
 		"footer_html":                 common.Footer,
@@ -69,25 +70,26 @@ func GetStatus(c *gin.Context) {
 		"server_address":              system_setting.ServerAddress,
 		"turnstile_check":             common.TurnstileCheckEnabled,
 		"turnstile_site_key":          common.TurnstileSiteKey,
-		"top_up_link":                 common.TopUpLink,
 		"docs_link":                   operation_setting.GetGeneralSetting().DocsLink,
 		"quota_per_unit":              common.QuotaPerUnit,
 		// 兼容旧前端：保留 display_in_currency，同时提供新的 quota_display_type
-		"display_in_currency":           operation_setting.IsCurrencyDisplay(),
-		"quota_display_type":            operation_setting.GetQuotaDisplayType(),
-		"custom_currency_symbol":        operation_setting.GetGeneralSetting().CustomCurrencySymbol,
-		"custom_currency_exchange_rate": operation_setting.GetGeneralSetting().CustomCurrencyExchangeRate,
-		"enable_batch_update":           common.BatchUpdateEnabled,
-		"enable_drawing":                common.DrawingEnabled,
-		"enable_task":                   common.TaskEnabled,
-		"enable_data_export":            common.DataExportEnabled,
-		"data_export_default_time":      common.DataExportDefaultTime,
-		"default_collapse_sidebar":      common.DefaultCollapseSidebar,
-		"mj_notify_enabled":             setting.MjNotifyEnabled,
-		"chats":                         setting.Chats,
-		"demo_site_enabled":             operation_setting.DemoSiteEnabled,
-		"self_use_mode_enabled":         operation_setting.SelfUseModeEnabled,
-		"default_use_auto_group":        setting.DefaultUseAutoGroup,
+		"display_in_currency":                  operation_setting.IsCurrencyDisplay(),
+		"quota_display_type":                   operation_setting.GetQuotaDisplayType(),
+		"custom_currency_symbol":               operation_setting.GetGeneralSetting().CustomCurrencySymbol,
+		"custom_currency_exchange_rate":        operation_setting.GetGeneralSetting().CustomCurrencyExchangeRate,
+		"enable_batch_update":                  common.BatchUpdateEnabled,
+		"enable_drawing":                       common.DrawingEnabled,
+		"enable_task":                          common.TaskEnabled,
+		"enable_data_export":                   common.DataExportEnabled,
+		"data_export_default_time":             common.DataExportDefaultTime,
+		"default_collapse_sidebar":             common.DefaultCollapseSidebar,
+		"mj_notify_enabled":                    setting.MjNotifyEnabled,
+		"chats":                                setting.Chats,
+		"demo_site_enabled":                    operation_setting.DemoSiteEnabled,
+		"self_use_mode_enabled":                operation_setting.SelfUseModeEnabled,
+		"register_enabled":                     common.RegisterEnabled,
+		"password_register_enabled":            common.PasswordRegisterEnabled,
+		"default_use_auto_group":               setting.DefaultUseAutoGroup,
 		"token_username_password_mode_enabled": operation_setting.IsUsernamePasswordModeEnabled(),
 
 		"usd_exchange_rate": operation_setting.USDExchangeRate,
@@ -225,6 +227,28 @@ func GetHomePageContent(c *gin.Context) {
 		"success": true,
 		"message": "",
 		"data":    common.OptionMap["HomePageContent"],
+	})
+	return
+}
+
+func GetAgentSquareContent(c *gin.Context) {
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    common.OptionMap["AgentSquareContent"],
+	})
+	return
+}
+
+func GetConfigGuideContent(c *gin.Context) {
+	common.OptionMapRWMutex.RLock()
+	defer common.OptionMapRWMutex.RUnlock()
+	c.JSON(http.StatusOK, gin.H{
+		"success": true,
+		"message": "",
+		"data":    common.OptionMap["ConfigGuideContent"],
 	})
 	return
 }

@@ -22,10 +22,10 @@ import (
 )
 
 const (
-	logInputRetentionDays         = 180
-	logInputWriterTickCleanup     = 1 * time.Hour
-	logInputCleanupBatchSize      = 500
-	defaultLogInputMaxBytes int64 = 1 << 20
+	logInputRetentionDays           = 180
+	logInputWriterTickCleanup       = 1 * time.Hour
+	logInputCleanupBatchSize        = 500
+	defaultLogInputMaxBytes   int64 = 1 << 20
 )
 
 type LogInputCaptureMeta struct {

@@ -26,12 +26,16 @@ func setupImageTaskQueryTestDB(t *testing.T) *gorm.DB {
 	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
 	require.NoError(t, err)
 
+	originalDB := model.DB
+	originalLogDB := model.LOG_DB
 	model.DB = db
 	model.LOG_DB = db
 
 	require.NoError(t, db.AutoMigrate(&model.Channel{}, &model.ImageTask{}))
 
 	t.Cleanup(func() {
+		model.DB = originalDB
+		model.LOG_DB = originalLogDB
 		sqlDB, err := db.DB()
 		if err == nil {
 			_ = sqlDB.Close()
@@ -146,4 +150,184 @@ func TestQueryImageTaskStatus_NormalizesSuccessAndUpdatesSnapshot(t *testing.T) 
 	require.NotNil(t, stored)
 	assert.Equal(t, model.ImageTaskStatusSucceeded, stored.Status)
 	assert.NotEmpty(t, stored.ResponseBody)
+
+	sourceURL, err := ExtractImageTaskContentURL(stored, 0)
+	require.NoError(t, err)
+	assert.Equal(t, "https://example.com/final.png", sourceURL)
+}
+
+func TestQueryImageTaskStatus_RewritesTopLevelDataArrayURLs(t *testing.T) {
+	setupImageTaskQueryTestDB(t)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"data":[{"status":"success","url":"https://upstream.example/img.png"}]}`))
+	}))
+	defer upstream.Close()
+
+	baseURL := upstream.URL
+	require.NoError(t, model.DB.Create(&model.Channel{
+		Id:      9003,
+		Type:    constant.ChannelTypeOpenAI,
+		Key:     "sk-image",
+		Name:    "image-channel-3",
+		BaseURL: &baseURL,
+		Status:  common.ChannelStatusEnabled,
+	}).Error)
+
+	require.NoError(t, model.CreateImageTask(&model.ImageTask{
+		TaskID:      "task_query_4",
+		UserId:      802,
+		ChannelId:   9003,
+		ChannelType: constant.ChannelTypeOpenAI,
+		Platform:    "openai",
+		Model:       "gpt-image-2",
+		Status:      model.ImageTaskStatusSubmitted,
+	}))
+
+	result, err := QueryImageTaskStatus(802, "task_query_4")
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	assert.Equal(t, "succeeded", result.Status)
+	dataItems, ok := result.Data.([]any)
+	require.True(t, ok)
+	require.Len(t, dataItems, 1)
+	firstItem, ok := dataItems[0].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "http://localhost:3000/v1/images/tasks/task_query_4/content/0", firstItem["url"])
+	assert.NotEqual(t, "https://upstream.example/img.png", firstItem["url"])
+}
+
+func TestQueryImageTaskStatus_RewritesCreatedDataArrayURLs(t *testing.T) {
+	setupImageTaskQueryTestDB(t)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"created":123,"data":[{"url":"https://upstream.example/created.png"}]}`))
+	}))
+	defer upstream.Close()
+
+	baseURL := upstream.URL
+	require.NoError(t, model.DB.Create(&model.Channel{
+		Id:      9004,
+		Type:    constant.ChannelTypeOpenAI,
+		Key:     "sk-image",
+		Name:    "image-channel-4",
+		BaseURL: &baseURL,
+		Status:  common.ChannelStatusEnabled,
+	}).Error)
+
+	require.NoError(t, model.CreateImageTask(&model.ImageTask{
+		TaskID:      "task_query_5",
+		UserId:      803,
+		ChannelId:   9004,
+		ChannelType: constant.ChannelTypeOpenAI,
+		Platform:    "openai",
+		Model:       "gpt-image-2",
+		Status:      model.ImageTaskStatusSubmitted,
+	}))
+
+	result, err := QueryImageTaskStatus(803, "task_query_5")
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	assert.Equal(t, "succeeded", result.Status)
+	resultMap, ok := result.Data.(map[string]any)
+	require.True(t, ok)
+	dataItems, ok := resultMap["data"].([]any)
+	require.True(t, ok)
+	require.Len(t, dataItems, 1)
+	firstItem, ok := dataItems[0].(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "http://localhost:3000/v1/images/tasks/task_query_5/content/0", firstItem["url"])
+	assert.NotEqual(t, "https://upstream.example/created.png", firstItem["url"])
+}
+
+func TestQueryImageTaskStatus_RewritesSingleDataURLAndKeepsStoredSourceURL(t *testing.T) {
+	setupImageTaskQueryTestDB(t)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"data":{"status":"success","url":"https://upstream.example/single.png"}}`))
+	}))
+	defer upstream.Close()
+
+	baseURL := upstream.URL
+	require.NoError(t, model.DB.Create(&model.Channel{
+		Id:      9005,
+		Type:    constant.ChannelTypeOpenAI,
+		Key:     "sk-image",
+		Name:    "image-channel-5",
+		BaseURL: &baseURL,
+		Status:  common.ChannelStatusEnabled,
+	}).Error)
+
+	require.NoError(t, model.CreateImageTask(&model.ImageTask{
+		TaskID:      "task_query_6",
+		UserId:      804,
+		ChannelId:   9005,
+		ChannelType: constant.ChannelTypeOpenAI,
+		Platform:    "openai",
+		Model:       "gpt-image-2",
+		Status:      model.ImageTaskStatusSubmitted,
+	}))
+
+	result, err := QueryImageTaskStatus(804, "task_query_6")
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	assert.Equal(t, "succeeded", result.Status)
+	resultMap, ok := result.Data.(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "http://localhost:3000/v1/images/tasks/task_query_6/content/0", resultMap["url"])
+	assert.NotEqual(t, "https://upstream.example/single.png", resultMap["url"])
+
+	stored, err := model.GetImageTaskByTaskID(804, "task_query_6")
+	require.NoError(t, err)
+	sourceURL, err := ExtractImageTaskContentURL(stored, 0)
+	require.NoError(t, err)
+	assert.Equal(t, "https://upstream.example/single.png", sourceURL)
+}
+
+func TestQueryImageTaskStatus_RewritesSingleDataB64AndExtractsDataURL(t *testing.T) {
+	setupImageTaskQueryTestDB(t)
+
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"code":200,"data":{"status":"success","b64_json":"aW1hZ2UtYnl0ZXM="}}`))
+	}))
+	defer upstream.Close()
+
+	baseURL := upstream.URL
+	require.NoError(t, model.DB.Create(&model.Channel{
+		Id:      9006,
+		Type:    constant.ChannelTypeOpenAI,
+		Key:     "sk-image",
+		Name:    "image-channel-6",
+		BaseURL: &baseURL,
+		Status:  common.ChannelStatusEnabled,
+	}).Error)
+
+	require.NoError(t, model.CreateImageTask(&model.ImageTask{
+		TaskID:      "task_query_7",
+		UserId:      805,
+		ChannelId:   9006,
+		ChannelType: constant.ChannelTypeOpenAI,
+		Platform:    "openai",
+		Model:       "gpt-image-2",
+		Status:      model.ImageTaskStatusSubmitted,
+	}))
+
+	result, err := QueryImageTaskStatus(805, "task_query_7")
+	require.NoError(t, err)
+	require.NotNil(t, result)
+	assert.Equal(t, "succeeded", result.Status)
+	resultMap, ok := result.Data.(map[string]any)
+	require.True(t, ok)
+	assert.Equal(t, "http://localhost:3000/v1/images/tasks/task_query_7/content/0", resultMap["url"])
+	assert.NotContains(t, resultMap, "b64_json")
+
+	stored, err := model.GetImageTaskByTaskID(805, "task_query_7")
+	require.NoError(t, err)
+	sourceURL, err := ExtractImageTaskContentURL(stored, 0)
+	require.NoError(t, err)
+	assert.Equal(t, "data:image/png;base64,aW1hZ2UtYnl0ZXM=", sourceURL)
 }

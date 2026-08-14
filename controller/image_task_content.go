@@ -2,10 +2,12 @@ package controller
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -38,6 +40,12 @@ func GetImageTaskContent(c *gin.Context) {
 	contentURL, err := service.ExtractImageTaskContentURL(imageTask, index)
 	if err != nil {
 		imageTaskError(c, http.StatusBadGateway, "server_error", "Failed to resolve image content")
+		return
+	}
+	if strings.HasPrefix(strings.ToLower(strings.TrimSpace(contentURL)), "data:") {
+		if err := writeImageTaskDataURLContent(c, contentURL); err != nil {
+			imageTaskError(c, http.StatusBadGateway, "server_error", "Failed to resolve image content")
+		}
 		return
 	}
 
@@ -93,11 +101,31 @@ func GetImageTaskContent(c *gin.Context) {
 	}
 
 	copyAllowedHeaders(resp, c)
-	c.Writer.Header().Set("Cache-Control", "public, max-age=86400")
+	c.Writer.Header().Set("Cache-Control", "no-store")
 	c.Writer.WriteHeader(resp.StatusCode)
 	if _, err = io.Copy(c.Writer, resp.Body); err != nil {
 		return
 	}
+}
+
+func writeImageTaskDataURLContent(c *gin.Context, dataURL string) error {
+	header, encoded, ok := strings.Cut(strings.TrimSpace(dataURL), ";base64,")
+	if !ok || !strings.HasPrefix(strings.ToLower(header), "data:") {
+		return fmt.Errorf("invalid data url")
+	}
+	mimeType := strings.TrimPrefix(header, "data:")
+	if mimeType == "" {
+		mimeType = "application/octet-stream"
+	}
+	decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	if err != nil {
+		return err
+	}
+	c.Writer.Header().Set("Content-Type", mimeType)
+	c.Writer.Header().Set("Cache-Control", "no-store")
+	c.Writer.WriteHeader(http.StatusOK)
+	_, err = c.Writer.Write(decoded)
+	return err
 }
 
 func copyAllowedHeaders(resp *http.Response, c *gin.Context) {
